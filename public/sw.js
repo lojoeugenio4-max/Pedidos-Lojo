@@ -109,12 +109,26 @@ self.addEventListener("fetch", (event) => {
 
   if (url.origin !== self.location.origin) return;
 
+  // Vídeos y sonidos (los de la Loca Carrera, p. ej.): que los cargue el
+  // navegador directamente, sin pasar por aquí. El navegador los pide a
+  // trozos (cabecera Range) y, al pasarlos por el service worker e intentar
+  // guardarlos en caché, el vídeo iba a saltos y se quedaba parado.
+  if (
+    event.request.headers.has("range") ||
+    event.request.destination === "video" ||
+    event.request.destination === "audio" ||
+    /\.(mp4|webm|mov|m4v|mp3|wav|ogg|m4a)$/i.test(url.pathname)
+  ) {
+    return;
+  }
+
   const esNavegacion = event.request.mode === "navigate";
 
   event.respondWith(
     fetch(event.request)
       .then((response) => {
-        if (response.ok) {
+        // Solo respuestas completas (200): una parcial (206) no se puede guardar.
+        if (response.status === 200) {
           const copy = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
         }

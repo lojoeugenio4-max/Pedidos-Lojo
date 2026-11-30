@@ -687,6 +687,12 @@ body{background:#050d18}
 /* vídeo de las escenas a pantalla completa */
 .videoNav{position:absolute;inset:0;z-index:60;background:#000;opacity:0;pointer-events:none;transition:opacity .45s}
 .videoNav.ver{opacity:1}
+/* Mientras sale un vídeo a pantalla completa, el tablero de detrás no se ve:
+   se oculta y se congelan sus animaciones para que el ordenador dedique toda
+   su fuerza al vídeo (si no, el vídeo iba a saltos y se quedaba parado). */
+.tv.enVideo > :not(.videoNav),.tv.enVideo > :not(.videoNav) *{visibility:hidden!important;animation-play-state:paused!important}
+/* lo mismo en el gran final del ganador (se dejan los fuegos artificiales) */
+.tv.enFinal > :not(.finalNav):not(#fx),.tv.enFinal > :not(.finalNav):not(#fx) *{visibility:hidden!important;animation-play-state:paused!important}
 .videoNav video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
 .videoNav .vnRotulo{position:absolute;left:3%;bottom:6%;max-width:70%;padding:1.4vmin 3vmin 1.6vmin;border-left:1vmin solid #ffd23f;
   background:linear-gradient(90deg,rgba(200,16,46,.92),rgba(122,15,31,.78));color:#fff;font-family:"Bowlby One",Impact,sans-serif;
@@ -1830,6 +1836,7 @@ function emitir(x, y, n, tipo) {
 function estrella(x, y, r) { cx.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, rr = i % 2 ? r * .45 : r; cx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } cx.closePath(); cx.fill(); }
 let ultFx = 0;
 function bucleFx(ahora) {
+  if (tv.classList.contains('enVideo')) { requestAnimationFrame(bucleFx); return; }
   const w = fx.width / devicePixelRatio, h = fx.height / devicePixelRatio;
   cx.clearRect(0, 0, w, h);
   if (ahora - ultFx > 260) { ultFx = ahora; const zr = zona.getBoundingClientRect(), tr = tv.getBoundingClientRect(); emitir(zr.left - tr.left + Math.random() * zr.width, zr.bottom - tr.top - Math.random() * 20, 1, 'ambiente'); }
@@ -3190,7 +3197,7 @@ function silencioTotal() {
   try { nivelPublico(0, .05); } catch { }
   try { if (ac && ac.state === 'running') ac.suspend(); } catch { }
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden) silencioTotal(); else { try { if (ac) ac.resume(); } catch { } programarTrailer(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) silencioTotal(); else { try { if (ac && ac.state !== 'closed') ac.resume().catch(() => { }); } catch { } programarTrailer(); } });
 window.addEventListener('pagehide', silencioTotal);
 window.addEventListener('beforeunload', silencioTotal);
 window.addEventListener('blur', () => { try { speechSynthesis.cancel(); } catch { } });
@@ -3643,7 +3650,7 @@ function aplicarDatos(d) {
   // Mientras haya una tirada jugándose o esperando su turno (p. ej. durante
   // la tormenta), no se actualizan fichas ni Top 10: si no, el resultado se
   // veía en la clasificación ANTES de jugar la tirada.
-  if (ocupado || colaTiradas.length) { datosPendientes = d; return; }
+  if (ocupado || colaTiradas.length || tv.classList.contains('enVideo')) { datosPendientes = d; return; }
   if (d.premioFinal) PREMIO_FINAL = d.premioFinal;
   if ('premioMitad' in d) ponerPremioMitad(d.premioMitad || '');
   if ('comodin' in d) COMODIN = d.comodin || null;
@@ -3653,7 +3660,7 @@ function aplicarDatos(d) {
   }
   if (Array.isArray(d.jugadores)) cargarJugadoresReales(d.jugadores);
 }
-setInterval(() => { if (datosPendientes && !ocupado && !colaTiradas.length) { const d = datosPendientes; datosPendientes = null; aplicarDatos(d); } }, 1000);
+setInterval(() => { if (datosPendientes && !ocupado && !colaTiradas.length && !tv.classList.contains('enVideo')) { const d = datosPendientes; datosPendientes = null; aplicarDatos(d); } }, 1000);
 window.addEventListener('message', e => {
   if (e.origin !== location.origin) return;
   const d = e.data;
@@ -3780,12 +3787,15 @@ window.addEventListener('resize', () => { clearTimeout(tResize); tResize = setTi
   function ponerVideo(archivo, { rotulo = '', maxMs = 120000, cortarSi = null } = {}) {
     try { musica(false); } catch { }
     return new Promise(resolve => {
-      let hecho = false, vigila = null, tope = null;
+      let hecho = false, vigila = null, tope = null, ocultar = null;
+      // cuando el vídeo ya tapa del todo el tablero (tras el fundido), se oculta el tablero
+      const tapar = () => { clearTimeout(ocultar); ocultar = setTimeout(() => { if (!hecho) $('tv').classList.add('enVideo'); }, 500); };
       const fin = ok => {
-        if (hecho) return; hecho = true; clearInterval(vigila); clearTimeout(tope); cortarVideo = null;
+        if (hecho) return; hecho = true; clearInterval(vigila); clearTimeout(tope); clearTimeout(ocultar); cortarVideo = null;
+        $('tv').classList.remove('enVideo');
         capa.classList.remove('ver'); vnRotulo.classList.remove('ver');
         setTimeout(() => { try { vid.pause(); vid.removeAttribute('src'); vid.load(); } catch { } }, 500);
-        try { if (ac && enPrimerPlano()) ac.resume(); } catch { }
+        try { if (ac && ac.state !== 'closed' && enPrimerPlano()) ac.resume().catch(() => { }); } catch { }
         setTimeout(() => resolve(ok), ok ? 450 : 0);
       };
       cortarVideo = () => fin(true);
@@ -3793,15 +3803,15 @@ window.addEventListener('resize', () => { clearTimeout(tResize); tResize = setTi
       vid.onerror = () => fin(false);
       vid.muted = silenciado; vid.src = CARPETA + archivo;
       vnRotulo.innerHTML = rotulo;
-      try { if (ac) ac.suspend(); } catch { }
+      try { if (ac && ac.state === 'running') ac.suspend().catch(() => { }); } catch { }
       const arrancar = vid.play();
       (arrancar && arrancar.catch ? arrancar : Promise.resolve()).then(() => {
-        capa.classList.add('ver');
+        capa.classList.add('ver'); tapar();
         if (rotulo) setTimeout(() => { if (!hecho) vnRotulo.classList.add('ver'); }, 600);
       }).catch(() => {
         // el navegador no deja poner sonido sin pulsar antes: se ve sin sonido
         vid.muted = true;
-        vid.play().then(() => capa.classList.add('ver')).catch(() => fin(false));
+        vid.play().then(() => { capa.classList.add('ver'); tapar(); }).catch(() => fin(false));
       });
       tope = setTimeout(() => fin(vid.currentTime > 0), maxMs);
       if (cortarSi) vigila = setInterval(() => { if (cortarSi()) fin(true); }, 400);
@@ -3959,6 +3969,7 @@ window.addEventListener('resize', () => { clearTimeout(tResize); tResize = setTi
   function medir() { cv.width = cv.clientWidth; cv.height = cv.clientHeight; copos = Array.from({ length: Math.round(cv.width * cv.height / 3500) }, () => ({ x: Math.random() * cv.width, y: Math.random() * cv.height, r: .8 + Math.random() * 2.6, v: .3 + Math.random() * 1, o: Math.random() * 6.28 })); }
   medir(); addEventListener('resize', medir);
   (function nevar() {
+    if (tv.classList.contains('enVideo') || tv.classList.contains('enFinal')) { requestAnimationFrame(nevar); return; }
     cx.clearRect(0, 0, cv.width, cv.height); cx.fillStyle = 'rgba(255,255,255,.95)'; cx.strokeStyle = 'rgba(110,145,180,.55)'; cx.lineWidth = 1; cx.beginPath();
     copos.forEach(p => { p.y += p.v; p.o += .01; p.x += Math.sin(p.o) * .4; if (p.y > cv.height + 4) { p.y = -4; p.x = Math.random() * cv.width; } cx.moveTo(p.x + p.r, p.y); cx.arc(p.x, p.y, p.r, 0, 6.283); });
     cx.fill(); cx.stroke(); requestAnimationFrame(nevar);
@@ -4128,11 +4139,11 @@ window.addEventListener('resize', () => { clearTimeout(tResize); tResize = setTi
   cssFinal.textContent = `
 .finalNav{position:absolute;inset:0;z-index:20;pointer-events:none;overflow:hidden;opacity:0;transition:opacity .8s;font-family:"Bowlby One",Impact,sans-serif;color:#fff;text-align:center}
 .finalNav.ver{opacity:1}
-.finalNav .fnVideo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(.38) saturate(1.2) blur(.15vmin);transform:scale(1.06);transition:filter 1.6s,transform 8s ease-out}
+.finalNav .fnVideo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(.38) saturate(1.2);transform:scale(1.06);transition:filter 1.6s,transform 8s ease-out}
 .finalNav.despedida .fnVideo{filter:brightness(.95) saturate(1.1);transform:scale(1)}
 .finalNav .fnFondo{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 40%,#1f4f86 0%,#0d2547 50%,#060f22 100%)}
 .finalNav.conVideo .fnFondo{background:radial-gradient(ellipse at 50% 40%,rgba(31,79,134,.25) 0%,rgba(6,15,34,.55) 100%)}
-.finalNav .fnFoco{position:absolute;top:-10%;width:40vmin;height:130%;background:linear-gradient(rgba(255,240,180,.5),rgba(255,240,180,0) 85%);clip-path:polygon(42% 0,58% 0,100% 100%,0 100%);mix-blend-mode:screen;opacity:.0;transition:opacity 1s}
+.finalNav .fnFoco{position:absolute;top:-10%;width:40vmin;height:130%;background:linear-gradient(rgba(255,240,180,.5),rgba(255,240,180,0) 85%);clip-path:polygon(42% 0,58% 0,100% 100%,0 100%);opacity:.0;transition:opacity 1s}
 .finalNav.focos .fnFoco{opacity:.55}
 .finalNav .fnFoco.f1{left:4%;transform-origin:50% 0;animation:fnBarre 4.5s ease-in-out infinite alternate}
 .finalNav .fnFoco.f2{right:4%;transform-origin:50% 0;animation:fnBarre 4.5s ease-in-out infinite alternate-reverse}
@@ -4230,6 +4241,7 @@ window.addEventListener('resize', () => { clearTimeout(tResize); tResize = setTi
       void ov.offsetWidth; ov.classList.add('ver', 'focos');
       musica(true, .95); cascabeles(3); tintineo(14);
       await espera(1200);
+      $('tv').classList.add('enFinal');   // el final ya tapa el tablero: se oculta para que el vídeo vaya fluido
       // «¡TENEMOS GANADOR!» de golpe, con fuegos artificiales sin parar
       $o('.fnCab').classList.add('ver'); destello(ov); platillazo(); sacudir(14, 600);
       fuegosArtificiales(26000);
@@ -4260,6 +4272,7 @@ window.addEventListener('resize', () => { clearTimeout(tResize); tResize = setTi
       $o('.fnFeliz').classList.add('ver'); destello(ov); platillazo(); estallido(ov, 50); confeti(); cascabeles(4);
       await espera(6500);
     } finally {
+      $('tv').classList.remove('enFinal');
       ov.classList.remove('ver'); await espera(900);
       try { vid.pause(); } catch { } ov.remove(); musica(false);
     }
