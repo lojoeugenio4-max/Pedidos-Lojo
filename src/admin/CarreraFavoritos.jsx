@@ -252,6 +252,29 @@ export default function CarreraFavoritos({ edicion, onGuardado }) {
     onGuardado?.();
   }
 
+  // Empezar de cero: quita todos los favoritos y sus premios asignados de esta
+  // edición (p. ej. al empezar la de Navidad con la lista de Halloween).
+  async function vaciarLista() {
+    if (!asignaciones.length) return;
+    if (!window.confirm(`¿Quitar los ${asignaciones.length} clientes favoritos y sus premios asignados de esta edición? Después puedes volver a rellenar la lista.`)) return;
+    setMensaje("");
+    setError("");
+    setGuardando(true);
+    const { error: err } = await supabase
+      .from("carrera_ediciones")
+      .update({ empujon_asignaciones: [], empujon_clientes: [], updated_at: new Date().toISOString() })
+      .eq("id", edicion.id);
+    setGuardando(false);
+    if (err) {
+      setError(`No se ha podido vaciar la lista: ${err.message}`);
+      return;
+    }
+    setAsignaciones([]);
+    setCambiosSinGuardar(false);
+    setMensaje("Lista de favoritos y reparto de premios vaciados. Ya puedes rellenarla de nuevo.");
+    onGuardado?.();
+  }
+
   if (cargando) return <p style={{ color: "#6b7280" }}>Cargando favoritos...</p>;
 
   const opcionesCasilla = [...infoCasilla.values()];
@@ -490,6 +513,11 @@ export default function CarreraFavoritos({ edicion, onGuardado }) {
             {guardando ? "Guardando..." : "Guardar favoritos y premios"}
           </button>
           {cambiosSinGuardar && <span style={{ color: "#b45309", fontWeight: 700, fontSize: 13 }}>Hay cambios sin guardar</span>}
+          {asignaciones.length > 0 && (
+            <button type="button" style={{ ...botonSecundario, marginLeft: "auto", color: "#b91c1c", borderColor: "#fca5a5" }} onClick={vaciarLista} disabled={guardando}>
+              🗑️ Vaciar lista (empezar de cero)
+            </button>
+          )}
         </div>
       )}
 

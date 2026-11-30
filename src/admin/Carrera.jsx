@@ -122,11 +122,27 @@ export default function Carrera() {
     setAbriendo(true);
     setError("");
     const { error: err } = await supabase.rpc("admin_carrera_nueva_edicion");
-    setAbriendo(false);
     if (err) {
+      setAbriendo(false);
       setError(`No se ha podido abrir la nueva edición: ${err.message}`);
       return;
     }
+    // Cada edición empieza sin clientes favoritos ni reparto de premios: la
+    // nueva edición copiaba la lista de la anterior.
+    const { data: nueva } = await supabase
+      .from("carrera_ediciones")
+      .select("id")
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (nueva?.id) {
+      const { error: errVaciar } = await supabase
+        .from("carrera_ediciones")
+        .update({ empujon_asignaciones: [], empujon_clientes: [] })
+        .eq("id", nueva.id);
+      if (errVaciar) console.warn("Loca Carrera: no se pudo vaciar la lista de favoritos de la nueva edición:", errVaciar);
+    }
+    setAbriendo(false);
     setPestana("configuracion");
     cargar();
   }
