@@ -1698,7 +1698,7 @@ export default function StorePage() {
         });
       }
     });
-    if (carreraCodigoRef.current && Number(tirada.pendientes) > 0 && !tirada.terminada) programarTiradaCarrera(1500);
+    if (carreraCodigoRef.current && Number(tirada.pendientes) > 0 && !tirada.terminada) programarTiradaCarrera(400);
   }
 
   // Pasa a "siguiente" ya, o tras la celebración de la TV si el cliente

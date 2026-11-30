@@ -190,7 +190,7 @@ body.modoTV .abrirPruebas,body.modoTV .controles{display:none!important}
 .zona.cine .barraCine{height:7.5%}
 .tituloCine{position:absolute;left:0;right:0;top:50%;z-index:13;text-align:center;pointer-events:none;opacity:0;padding:calc(1.4 * var(--u)) 0;
   background:linear-gradient(90deg,transparent,rgba(0,0,0,.75) 18%,rgba(0,0,0,.75) 82%,transparent)}
-.tituloCine.ver{animation:titulo 2.1s cubic-bezier(.2,.8,.2,1) forwards}
+.tituloCine.ver{animation:titulo 1.4s cubic-bezier(.2,.8,.2,1) forwards}
 @keyframes titulo{0%{opacity:0;transform:translateY(-50%) scale(1.7);filter:blur(10px)}14%{opacity:1;transform:translateY(-50%) scale(1);filter:blur(0)}82%{opacity:1;transform:translateY(-50%) scale(1.05)}100%{opacity:0;transform:translateY(-50%) scale(1.12)}}
 .tituloCine small{display:block;font:900 calc(1.3 * var(--u)) Poppins,sans-serif;color:#ffd23f;letter-spacing:calc(.45 * var(--u))}
 .tituloCine b{display:block;font-family:"Bowlby One",Impact,sans-serif;font-weight:400;font-size:calc(3.6 * var(--u));color:#fff;text-shadow:calc(.25 * var(--u)) calc(.25 * var(--u)) 0 #e8141c,calc(.45 * var(--u)) calc(.45 * var(--u)) 0 #000;line-height:1.1;padding:0 calc(1 * var(--u))}
@@ -214,13 +214,13 @@ body.modoTV .abrirPruebas,body.modoTV .controles{display:none!important}
 @keyframes rel{0%{opacity:0}5%{opacity:.95}12%{opacity:.1}20%{opacity:.85}40%{opacity:0}100%{opacity:0}}
 .dadoGrande{--s:calc(11 * var(--u));position:absolute;left:50%;top:50%;width:var(--s);height:var(--s);margin:calc(var(--s) / -2) 0 0 calc(var(--s) / -2);perspective:900px;z-index:16;pointer-events:none;opacity:0;
   filter:drop-shadow(0 calc(1.5 * var(--u)) calc(1.2 * var(--u)) rgba(0,0,0,.6))}
-.dadoGrande .cube{transition:transform 1.7s cubic-bezier(.15,.7,.25,1)}
-.dadoGrande.lanza{animation:lanzaG 1.75s cubic-bezier(.3,.6,.4,1) forwards}
+.dadoGrande .cube{transition:transform 1.1s cubic-bezier(.15,.7,.25,1)}
+.dadoGrande.lanza{animation:lanzaG 1.15s cubic-bezier(.3,.6,.4,1) forwards}
 .dadoGrande.lanza.fuera{animation:none;opacity:0}
 @keyframes lanzaG{0%{opacity:1;transform:translate(calc(-50 * var(--u)),calc(22 * var(--u))) scale(.3)}35%{transform:translate(calc(-14 * var(--u)),calc(-13 * var(--u))) scale(1.3)}55%{transform:translate(calc(-3 * var(--u)),calc(3 * var(--u))) scale(1)}70%{transform:translate(calc(2 * var(--u)),calc(-4 * var(--u))) scale(1.06)}85%{transform:translate(0,calc(1 * var(--u))) scale(1)}100%{opacity:1;transform:translate(0,0) scale(1)}}
 .numDado{position:absolute;left:50%;top:50%;z-index:17;font-family:"Bowlby One",Impact,sans-serif;font-size:calc(8 * var(--u));color:#ffd23f;-webkit-text-stroke:calc(.25 * var(--u)) #000;
   text-shadow:calc(.45 * var(--u)) calc(.45 * var(--u)) 0 #e8141c;pointer-events:none;opacity:0;transform:translate(-50%,-50%)}
-.numDado.ver{animation:numPop 1s cubic-bezier(.3,1.6,.5,1) forwards}
+.numDado.ver{animation:numPop .7s cubic-bezier(.3,1.6,.5,1) forwards}
 @keyframes numPop{0%{opacity:1;transform:translate(-50%,-50%) translateY(calc(-5 * var(--u))) scale(0)}40%{opacity:1;transform:translate(-50%,-50%) translateY(calc(-9 * var(--u))) scale(1.25)}100%{opacity:0;transform:translate(-50%,-50%) translateY(calc(-11 * var(--u))) scale(1)}}
 .bandera{position:absolute;left:-10%;right:-10%;top:42%;z-index:21;pointer-events:none;text-align:center;padding:calc(1.2 * var(--u)) 0 calc(1.4 * var(--u));
   background:linear-gradient(#ffd23f,#ffb300);border-top:calc(.6 * var(--u)) solid;border-bottom:calc(.6 * var(--u)) solid;border-image:repeating-linear-gradient(90deg,#000 0 calc(1.2 * var(--u)),#fff calc(1.2 * var(--u)) calc(2.4 * var(--u))) 1;
@@ -538,11 +538,11 @@ body{background:#07020c}
 @keyframes jBastonazo{0%{transform:translateY(-30px) scale(1.06)}25%{transform:translateY(14px) scale(1.04,.94)}45%{transform:translateY(-4px) rotate(1.5deg)}60%{transform:translateY(2px) rotate(-1.5deg)}75%{transform:rotate(1deg)}100%{transform:none}}
 
 /* último paso de la ficha: salto alto y lento */
-.ficha.ultimo{transition:left 1s cubic-bezier(.45,0,.3,1),top 1s cubic-bezier(.45,0,.3,1),opacity .5s,transform .3s}
-.ficha.ultimo.salta{animation:saltaLento 1s cubic-bezier(.3,0,.4,1)}
+.ficha.ultimo{transition:left .7s cubic-bezier(.45,0,.3,1),top .7s cubic-bezier(.45,0,.3,1),opacity .5s,transform .3s}
+.ficha.ultimo.salta{animation:saltaLento .7s cubic-bezier(.3,0,.4,1)}
 /* si va a caer en un villano: sube, duda en el aire temblando y cae */
-.ficha.ultimo.duda{transition:left 1.1s cubic-bezier(.6,0,.4,1) .25s,top 1.1s cubic-bezier(.6,0,.4,1) .25s,opacity .5s,transform .3s}
-.ficha.ultimo.duda.salta{animation:saltaDuda 1.6s linear}
+.ficha.ultimo.duda{transition:left .9s cubic-bezier(.6,0,.4,1) .2s,top .9s cubic-bezier(.6,0,.4,1) .2s,opacity .5s,transform .3s}
+.ficha.ultimo.duda.salta{animation:saltaDuda 1.25s linear}
 @keyframes saltaDuda{0%{margin-top:0}18%{margin-top:calc(-2.2 * var(--u))}30%{margin-top:calc(-1.9 * var(--u)) ;margin-left:calc(-.25 * var(--u))}40%{margin-left:calc(.25 * var(--u))}50%{margin-top:calc(-2.1 * var(--u));margin-left:calc(-.25 * var(--u))}60%{margin-left:calc(.25 * var(--u))}70%{margin-top:calc(-1.8 * var(--u));margin-left:0}88%{margin-top:0}94%{margin-top:calc(-.6 * var(--u))}100%{margin-top:0}}
 .aroCasilla{position:absolute;z-index:9;width:calc(4 * var(--u));height:calc(4 * var(--u));margin:calc(-2 * var(--u)) 0 0 calc(-2 * var(--u));border-radius:50%;
   border:calc(.5 * var(--u)) solid #ff2a2a;box-shadow:0 0 calc(1.5 * var(--u)) #ff2a2a;pointer-events:none;opacity:0;animation:aro 1.2s ease-out forwards}
@@ -1699,7 +1699,7 @@ async function terminar(c) {
   pintar();
   if (puesto <= 10) { msg(`${c.nombre} va <b>${puesto}º</b> 🏆`); const li = $('top').querySelector(`[data-id="${c.id}"]`); li && li.classList.add('sube'); }
   else msg(`${c.nombre} va <b>${puesto}º</b> · ¡a por el Top 10!`);
-  await espera(2600);
+  await espera(1300);
   tirandoId = null; pintar();
   $('quien').innerHTML = 'Esperando tirada…<small>Pasa el QR de tu pedido por caja</small>'; msg('');
   if (c.pos === META && !MODO_TV) { Object.values(PREMIOS).forEach(p => p.quedan = Math.max(p.quedan, 1)); pintarPremios(); clientes.forEach(x => { x.pos = Math.max(1, Math.round(1 + azar() * azar() * 30)); x.pierde = 0; }); pintar(); }
@@ -1769,8 +1769,11 @@ async function presentar(c, puesto) {
   const t = $('tituloCine');
   t.innerHTML = `<small>TURNO DE</small><b>${c.nombre}</b><span>${puesto}º en la carrera · casilla ${c.pos}</span>`;
   t.classList.remove('ver'); void t.offsetWidth; t.classList.add('ver');
-  sonidoCine.whoosh(); await espera(2100); t.classList.remove('ver');
+  sonidoCine.whoosh(); await espera(1400); t.classList.remove('ver');
 }
+// Último cliente que ha tirado y cuándo: si el mismo cliente sigue con sus
+// tiradas (un QR con varias), no se vuelve a presentar «TURNO DE…».
+let ultimoTurno = { id: null, en: 0 };
 function rotulo(html, ms = 3200) {
   const r = $('rotulo'); r.innerHTML = html; r.classList.remove('ver'); void r.offsetWidth; r.classList.add('ver');
   clearTimeout(rotulo.t); rotulo.t = setTimeout(() => r.classList.remove('ver'), ms);
@@ -1904,17 +1907,17 @@ async function tirarDado() {
   const v = dadoForzado || (1 + Math.floor(Math.random() * 6)), dg = $('dadoGrande'), cubo = $('cubeG'); dadoForzado = 0;
   const [bx, by] = ORIENT[v];
   rotG = [Math.ceil((rotG[0] + 1) / 360) * 360 + 360 * (3 + Math.floor(Math.random() * 2)) + bx, Math.ceil((rotG[1] + 1) / 360) * 360 + 360 * (3 + Math.floor(Math.random() * 2)) + by];
-  sonidoDado(); sonidoCine.redoble(1.7);
+  sonidoDado(); sonidoCine.redoble(1.1);
   dg.classList.remove('lanza', 'fuera'); void dg.offsetWidth; dg.classList.add('lanza');
   cubo.style.transform = `rotateX(${rotG[0]}deg) rotateY(${rotG[1]}deg)`;
-  await espera(1750);
+  await espera(1150);
   sonido.golpe(); sonidoCine.platillo(); sacudir(8, 350);
   const [x, y] = posDe(dg); emitir(x, y, 26, 'chispa');
   const num = $('numDado'); num.textContent = v; num.classList.remove('ver'); void num.offsetWidth; num.classList.add('ver');
   // el dado pequeño del panel queda igual
   rot = rotG.slice(); $('cube').style.transition = 'none'; $('cube').style.transform = `rotateX(${rot[0]}deg) rotateY(${rot[1]}deg)`;
-  await espera(900);
-  dg.classList.add('fuera'); await espera(350); dg.classList.remove('lanza');
+  await espera(650);
+  dg.classList.add('fuera'); await espera(200); dg.classList.remove('lanza');
   return v;
 }
 
@@ -1938,29 +1941,29 @@ async function moverPasos(c, pasos) {
     if (ultimo) {
       // ÚLTIMO PASO A CÁMARA LENTA: primero la cámara se para en la casilla de destino (para verla bien)
       // y después la ficha salta despacio hasta ella
-      camaraCasilla(Math.min(META, c.pos + 1), aVillano ? 2.8 : 2.6, aVillano ? 1000 : 650, 'ease-in-out');
+      camaraCasilla(Math.min(META, c.pos + 1), aVillano ? 2.8 : 2.6, aVillano ? 800 : 400, 'ease-in-out');
       if (aVillano) { latido(0); latido(.55); }            // suspense: ¡pum-pum!
-      await espera(aVillano ? 1150 : 700);
+      await espera(aVillano ? 900 : 350);
       f.classList.add('ultimo'); if (aVillano) f.classList.add('duda');
     }
     c.pos = Math.max(1, Math.min(META, c.pos + dir)); pintar();
-    if (!ultimo) camaraCasilla(c.pos, 2.4, 330);
+    if (!ultimo) camaraCasilla(c.pos, 2.4, 220);
     f.classList.remove('salta'); void f.offsetWidth; f.classList.add('salta');
     sonidoCine.paso(dir > 0 ? i : -i);
     if (ultimo) {
       if (aVillano) { tono(220, 330, 1.2, 'sawtooth', .035); latido(.3); latido(.75); latido(1.15); }   // duda en el aire
       else tono(330, 990, .9, 'triangle', .05);           // subida del salto
-      await espera(aVillano ? 1650 : 1050); f.classList.remove('ultimo', 'duda');
+      await espera(aVillano ? 1300 : 720); f.classList.remove('ultimo', 'duda');
       sonido.golpe(); sacudir(aVillano ? 12 : 5, 300);
       const [x, y] = posDe(f); emitir(x, y, aVillano ? 30 : 14, aVillano ? 'rojo' : 'chispa');
       if (aVillano) {
         // se queda un momento en la casilla del villano, con aros rojos, antes de que aparezca
         aroCasilla(f); sonido.villano(); vineta('rojo');
-        await espera(1700);
-      } else await espera(300);
+        await espera(1300);
+      } else await espera(150);
     } else {
-      await espera(170); const [x, y] = posDe(f); emitir(x, y, dir > 0 ? 6 : 3, dir > 0 ? 'chispa' : 'rojo');
-      await espera(170);
+      await espera(110); const [x, y] = posDe(f); emitir(x, y, dir > 0 ? 6 : 3, dir > 0 ? 'chispa' : 'rojo');
+      await espera(110);
     }
   }
   const [x, y] = posDe(f); emitir(x, y, 12, 'polvo');
@@ -2007,8 +2010,9 @@ async function turno(c) {
   $('quien').innerHTML = `${c.nombre}<small>Puesto ${puesto} · casilla ${c.pos}</small>`;
   pintar(); cine(true); camaraGeneral(800);
   arrancarPublico(); nivelPublico(.035); speechSynthesis?.cancel?.();
-  if (!tiradaRealActual?.extra) await presentar(c, puesto);
-  camaraCasilla(c.pos, 2.2, 1300); await espera(1300);
+  const seguido = ultimoTurno.id === c.id && Date.now() - ultimoTurno.en < 20000;
+  if (!tiradaRealActual?.extra && !seguido) await presentar(c, puesto);
+  camaraCasilla(c.pos, 2.2, 600); await espera(seguido ? 350 : 600);
   if (tiradaRealActual) await escenasAntesReal(c, tiradaRealActual);
   let otraVez = true;
   while (otraVez) {
@@ -2017,7 +2021,7 @@ async function turno(c) {
     if (!dadoForzado) dadoForzado = elegirDado(c);
     const v = await tirarDado(); msg(`¡Ha sacado un ${v}!`);
     v === 6 ? ovacion(1.4) : nivelPublico(.035);
-    camaraCasilla(c.pos, 2.4, 500); await espera(450);
+    camaraCasilla(c.pos, 2.4, 350); await espera(250);
     const ini = c.pos <= 1 ? 0 : c.pos, sobra = ini + v - META;
     if (sobra > 0) { await moverPasos(c, META - c.pos); msg('¡Te pasaste! Rebotas…'); sacudir(6, 300); await moverPasos(c, -sobra); } else await moverPasos(c, ini + v - c.pos);
     const tipoE = ESPECIALES[c.pos]?.tipo;
@@ -2030,6 +2034,7 @@ async function turno(c) {
   camaraGeneral(1500); cine(false);
   nivelPublico(.015, 2);
   await terminar(c);
+  ultimoTurno = { id: c.id, en: Date.now() };
   apagarTrasJugada();
   programarTrailer();
 }
