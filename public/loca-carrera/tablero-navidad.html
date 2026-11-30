@@ -615,7 +615,7 @@ body.modoHw .lucImg img:not(.hw){display:none!important}
 .capaCasillas .fraseGrande span{display:block;font-family:"Bowlby One",Impact,sans-serif;font-size:calc(3 * var(--u));line-height:1.1;color:#0b1140}
 .capaCasillas .fraseGrande small{display:block;margin-top:calc(.4 * var(--u));font:900 calc(1.4 * var(--u)) Poppins,sans-serif;color:#5a2d00}
 
-/* billete de 50 € del centro: flota suave y le pasa un brillo */
+/* billete de 100 € del centro: flota suave y le pasa un brillo */
 .billete50{transform-box:fill-box;transform-origin:center;animation:flotaB50 3.2s ease-in-out infinite}
 .billete50 .brillo{clip-path:url(#clipB50);transform-box:view-box;animation:brilloB50 4s ease-in-out infinite}
 @keyframes flotaB50{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-6px) rotate(2deg)}}
@@ -1081,15 +1081,15 @@ const PREMIOS = {
   20: { nombre: '1 caja de aceite', quedan: 2 },
   38: { nombre: '1 jamón', quedan: 1 },
   47: { nombre: '1 caja de Coca-Cola', quedan: 0 },            // ya agotado: nadie cae
-  56: { nombre: 'Cheque de 50 €', quedan: 2, desde: '2099-01-01' }, // aún no ha llegado su fecha
+  56: { nombre: 'Cheque de 100 €', quedan: 2, desde: '2099-01-01' }, // aún no ha llegado su fecha
 };
-let PREMIO_FINAL = 'Cheque de 50 € canjeable en productos Lojo';
+let PREMIO_FINAL = 'Cheque de 100 € canjeable en productos Lojo';
 // Casillas de premio de la edición: la TV las manda en la URL (?p=10,15,20,...).
-// Sin URL (pruebas), las 5 de siempre y 10 más repartidas, para ver cómo queda.
+// Sin URL (pruebas), las 5 de siempre y 3, 23, 43 y 60, como en la edición de Navidad.
 (() => {
   const libre = n => n > 2 && n < 63 && n !== 32 && !LOJOS.includes(n) && !ESPECIALES[n] && !VILLANOS_CASILLAS.some(x => x.casilla === n);
   const deUrl = (PARAMS.get('p') || '').split(',').map(Number).filter(n => Number.isInteger(n) && n > 1 && n < 63 && n !== 32);
-  const lista = deUrl.length ? deUrl : [...Object.keys(PREMIOS).map(Number), ...[3, 15, 21, 26, 33, 40, 43, 52, 57, 60].filter(libre)];
+  const lista = deUrl.length ? deUrl : [...Object.keys(PREMIOS).map(Number), ...[3, 23, 43, 60].filter(libre)];
   Object.keys(PREMIOS).forEach(k => { if (!lista.includes(+k)) delete PREMIOS[k]; });
   const PRUEBA = ['1 caja de turrón', '1 caja de polvorones', '1 botella de cava', '1 caja de mantecados', '1 lote de ibéricos', '1 caja de vino', '1 queso curado', '1 caja de bombones', '1 caja de refrescos', '1 caja de cerveza'];
   lista.filter(n => !PREMIOS[n]).forEach((n, i) => { PREMIOS[n] = deUrl.length ? { nombre: 'Premio', quedan: 0 } : { nombre: PRUEBA[i % PRUEBA.length], quedan: 2 }; });
@@ -1153,7 +1153,7 @@ function at(s) { s = Math.max(0, Math.min(TL, s)); let lo = 0, hi = M; while (hi
 function distCamino(x, y) { let d = 1e9; for (let i = 0; i <= M; i += 6) { const q = Math.hypot(x - CAM[i][0], y - CAM[i][1]); if (q < d) d = q } return d }
 
 const COL = ['#d7263d', '#1f8a4c', '#f4efe6', '#e0a526', '#2a6f97', '#9b1d3a'];
-const COMIDA = ['🎄', '🎁', '⭐', '🔔', '🍪', '🕯️', '❄️', '🧦', '🍬', '🎀', '🌟', '🦌', '🍭', '🎄', '🔔', '🎁', '🍫', '❄️', '🧣', '🎅'];
+const COMIDA = ['🎄', '☃️', '⭐', '🔔', '🍪', '🕯️', '❄️', '🧦', '🍬', '🎀', '🌟', '🦌', '🍭', '🎄', '🔔', '🥂', '🍫', '❄️', '🧣', '🎅'];
 const PT = {}, casillas = {};
 const mundo = $('mundo');
 let sv = `<defs>
@@ -1195,26 +1195,26 @@ sv += `<path d="${d0}" fill="none" stroke="#8fb0cc" stroke-width="${H + 22}" str
 // claro central con el título
 let BX = HX, BY = HY, BD = 0; for (let gx = W * .25; gx <= W * .75; gx += 8) for (let gy = HH * .25; gy <= HH * .75; gy += 8) { if (Math.hypot(gx - HX, gy - HY) > 260) continue; const d = distCamino(gx, gy); if (d > BD) { BD = d; BX = gx; BY = gy } }
 const CR = Math.max(56, Math.min(100, BD - H / 2 - 6)), K = CR / 96;
-// En el centro: el GRAN PREMIO (cheque de 50 €, canjeable en productos Lojo)
+// En el centro: el GRAN PREMIO (billete de 100 €, verde como el de verdad, canjeable en productos Lojo)
 {
   const bw = CR * 2.9, bh = bw * .5, bx = BX - bw / 2, by = BY - bh / 2 + CR * .12;
   sv += `<g class="premioCentro">
  <text x="${BX}" y="${by - 16 * K}" font-size="${21 * K}" fill="#ffd23f" stroke="#1a0a24" stroke-width="7" paint-order="stroke" text-anchor="middle" font-family="'Bowlby One',Impact,sans-serif">🏆 PREMIO AL GANADOR</text>
  <g class="billete50">
   <rect x="${bx + 6}" y="${by + 8}" width="${bw}" height="${bh}" rx="${10 * K}" fill="#000" opacity=".35"/>
-  <rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="${10 * K}" fill="url(#b50)" stroke="#7a3a08" stroke-width="${3 * K}"/>
+  <rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="${10 * K}" fill="url(#b50)" stroke="#2f5d1e" stroke-width="${3 * K}"/>
   <rect x="${bx + 9 * K}" y="${by + 9 * K}" width="${bw - 18 * K}" height="${bh - 18 * K}" rx="${6 * K}" fill="none" stroke="#fff3d6" stroke-width="${1.6 * K}" stroke-dasharray="${5 * K} ${3 * K}" opacity=".8"/>
   <circle cx="${bx + bw * .5}" cy="${by + bh * .5}" r="${bh * .36}" fill="#fff3d6" opacity=".55"/>
   <use href="#logoL" x="${bx + bw * .5 - bh * .24}" y="${by + bh * .5 - bh * .24}" width="${bh * .48}" height="${bh * .48}"/>
-  <text x="${bx + 16 * K}" y="${by + 42 * K}" font-size="${36 * K}" fill="#5a2600" font-family="'Bowlby One',Impact,sans-serif">50</text>
-  <text x="${bx + bw - 16 * K}" y="${by + bh - 14 * K}" font-size="${36 * K}" fill="#5a2600" text-anchor="end" font-family="'Bowlby One',Impact,sans-serif">50 €</text>
-  <text x="${bx + bw - 16 * K}" y="${by + 30 * K}" font-size="${13 * K}" fill="#5a2600" text-anchor="end" font-family="'Bowlby One',Impact,sans-serif">CASH LOJO</text>
-  <text x="${bx + 16 * K}" y="${by + bh - 16 * K}" font-size="${11 * K}" fill="#5a2600" font-family="'Bowlby One',Impact,sans-serif">CHEQUE</text>
+  <text x="${bx + 16 * K}" y="${by + 42 * K}" font-size="${34 * K}" fill="#1f4416" font-family="'Bowlby One',Impact,sans-serif">100</text>
+  <text x="${bx + bw - 16 * K}" y="${by + bh - 14 * K}" font-size="${30 * K}" fill="#1f4416" text-anchor="end" font-family="'Bowlby One',Impact,sans-serif">100 €</text>
+  <text x="${bx + bw - 16 * K}" y="${by + 30 * K}" font-size="${13 * K}" fill="#1f4416" text-anchor="end" font-family="'Bowlby One',Impact,sans-serif">CASH LOJO</text>
+  <text x="${bx + 16 * K}" y="${by + bh - 16 * K}" font-size="${11 * K}" fill="#1f4416" font-family="'Bowlby One',Impact,sans-serif">CHEQUE</text>
   <rect class="brillo" x="${bx}" y="${by}" width="${bw * .22}" height="${bh}" fill="url(#brillo50)"/>
  </g>
  <text x="${BX}" y="${by + bh + 26 * K}" font-size="${15 * K}" fill="#fff" stroke="#1a0a24" stroke-width="5" paint-order="stroke" text-anchor="middle" font-family="'Nunito',system-ui,sans-serif" font-weight="900">Canjeable en productos Lojo</text>
 </g>
-<defs><linearGradient id="b50" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f9c27a"/><stop offset=".5" stop-color="#ee9a45"/><stop offset="1" stop-color="#d9772a"/></linearGradient>
+<defs><linearGradient id="b50" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c9e6a8"/><stop offset=".5" stop-color="#8cc46a"/><stop offset="1" stop-color="#5e9e45"/></linearGradient>
 <linearGradient id="brillo50" x1="0" x2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
 <clipPath id="clipB50"><rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="${10 * K}"/></clipPath></defs>`;
 }
