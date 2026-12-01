@@ -18,8 +18,8 @@ import {
 // Los clientes de esta lista siguen jugando normal (reciben tiradas, tiran en
 // el TPV y su ficha se mueve en la TV), pero el servidor (carrera_tirar_qr):
 //  · nunca los deja caer en una casilla de premio,
-//  · nunca los deja llegar a la meta (no pueden ganar la carrera),
-//  · no les guarda el premio de la mitad.
+//  · nunca los deja llegar a la meta (no pueden ganar la carrera).
+// El premio de la mitad sí lo cobran (una vez, como todos).
 // Vale para todas las ediciones y manda sobre favoritos y sprint final.
 
 const normalizar = (t) =>
@@ -113,7 +113,7 @@ export default function CarreraListaNegra() {
       <p style={ayuda}>
         Los clientes de esta lista <strong>siguen jugando normal</strong> (reciben tiradas, tiran en el TPV y su ficha se
         mueve en la TV), pero <strong>nunca caen en una casilla de premio</strong>, <strong>nunca llegan a la meta</strong>{" "}
-        (no pueden ganar la carrera) y <strong>no cobran el premio de la mitad</strong>. Vale para todas las ediciones y
+        (no pueden ganar la carrera). El premio de la mitad sí lo cobran, una vez, como todos. Vale para todas las ediciones y
         manda sobre los favoritos y el sprint final. Nadie nota nada.
       </p>
 
