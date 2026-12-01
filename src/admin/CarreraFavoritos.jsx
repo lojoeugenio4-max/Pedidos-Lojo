@@ -21,7 +21,9 @@ import {
 // migracion_carrera_favoritos_premios.sql):
 //  · con su casilla a tiro, cae en ella;
 //  · mientras tanto, no se pasa de su casilla ni cae en otro premio;
-//  · cuando ya ha ganado su premio, no gana más premios de casilla;
+//  · cuando ya ha ganado su premio, no gana más premios de casilla, salvo que
+//    se le dé otro con «🎁 Darle otro premio» (guarda ya_ganados: los premios
+//    que llevaba; migracion_carrera_favoritos_varios_premios.sql);
 //  · una casilla asignada a unos favoritos queda RESERVADA para ellos: nadie
 //    más (favorito o no) puede caer en ella.
 // En la TV y en el TPV la tirada se ve normal.
@@ -40,7 +42,11 @@ function leerAsignaciones(edicion) {
   if (Array.isArray(edicion.empujon_asignaciones) && edicion.empujon_asignaciones.length) {
     return edicion.empujon_asignaciones
       .filter((a) => a && a.token)
-      .map((a) => ({ token: String(a.token), casilla: a.casilla == null || a.casilla === "" ? null : Number(a.casilla) }));
+      .map((a) => ({
+        token: String(a.token),
+        casilla: a.casilla == null || a.casilla === "" ? null : Number(a.casilla),
+        ya_ganados: Number(a.ya_ganados) || 0,
+      }));
   }
   // Lista antigua del Empujón (solo clientes) → «cualquier premio».
   return (Array.isArray(edicion.empujon_clientes) ? edicion.empujon_clientes : []).map((t) => ({ token: String(t), casilla: null }));
@@ -127,14 +133,20 @@ export default function CarreraFavoritos({ edicion, onGuardado }) {
     return m;
   }, [jugadores, tokenDe]);
 
-  const ganadoPorToken = useMemo(() => {
+  // Premios de casilla ganados por cada cliente en esta edición.
+  const premiosPorToken = useMemo(() => {
     const m = new Map();
     ganados.forEach((p) => {
       const t = String(tokenDe(p.cliente_id));
-      if (!m.has(t)) m.set(t, p);
+      if (!m.has(t)) m.set(t, []);
+      m.get(t).push(p);
     });
+    m.forEach((lista) => lista.sort((x, y) => String(x.created_at || "").localeCompare(String(y.created_at || ""))));
     return m;
   }, [ganados, tokenDe]);
+  const totalGanados = useCallback((token) => premiosPorToken.get(token)?.length || 0, [premiosPorToken]);
+  // ¿Ya ha ganado el premio que se le asignó? (cuenta solo los ganados desde que se le asignó)
+  const cumplida = useCallback((a) => totalGanados(a.token) > (Number(a.ya_ganados) || 0), [totalGanados]);
 
   // Info de cada casilla de premio: texto, si se puede dar hoy y cuántas quedan.
   const infoCasilla = useMemo(() => {
@@ -158,10 +170,10 @@ export default function CarreraFavoritos({ edicion, onGuardado }) {
   const asignadosPorCasilla = useMemo(() => {
     const m = {};
     asignaciones.forEach((a) => {
-      if (a.casilla != null && !ganadoPorToken.has(a.token)) m[a.casilla] = (m[a.casilla] || 0) + 1;
+      if (a.casilla != null && !cumplida(a)) m[a.casilla] = (m[a.casilla] || 0) + 1;
     });
     return m;
-  }, [asignaciones, ganadoPorToken]);
+  }, [asignaciones, cumplida]);
 
   // Reparto: para cada casilla, los clientes a los que está reservada.
   const reservadaPara = useMemo(() => {
@@ -187,12 +199,19 @@ export default function CarreraFavoritos({ edicion, onGuardado }) {
     if (!token || enLista.has(String(token))) return;
     setMensaje("");
     setCambiosSinGuardar(true);
-    setAsignaciones((l) => [...l, { token: String(token), casilla: null }]);
+    setAsignaciones((l) => [...l, { token: String(token), casilla: null, ya_ganados: totalGanados(String(token)) }]);
   }
   function quitar(token) {
     setMensaje("");
     setCambiosSinGuardar(true);
     setAsignaciones((l) => l.filter((a) => a.token !== token));
+  }
+  // Otro premio para un favorito que ya ganó el suyo: se apunta cuántos lleva
+  // y se le asegura el siguiente (por defecto, cualquier premio libre).
+  function darOtroPremio(token) {
+    setMensaje("");
+    setCambiosSinGuardar(true);
+    setAsignaciones((l) => l.map((a) => (a.token === token ? { ...a, casilla: null, ya_ganados: totalGanados(token) } : a)));
   }
   function asignarPremio(token, valor) {
     setMensaje("");
@@ -201,8 +220,20 @@ export default function CarreraFavoritos({ edicion, onGuardado }) {
   }
 
   function estadoDe(a) {
-    const ganado = ganadoPorToken.get(a.token);
-    if (ganado) return { icono: "🏆", texto: `Ya ha ganado su premio (casilla ${ganado.casilla ?? "?"})`, color: "#166534" };
+    const lista = premiosPorToken.get(a.token) || [];
+    if (cumplida(a)) {
+      const ultimo = lista[lista.length - 1];
+      return {
+        icono: "🏆",
+        texto: `Ya ha ganado su premio (casilla ${ultimo?.casilla ?? "?"})${lista.length > 1 ? ` · lleva ${lista.length} premios` : ""}`,
+        color: "#166534",
+      };
+    }
+    const r = estadoPendiente(a);
+    return lista.length ? { ...r, texto: `${r.texto} · ya lleva ${lista.length} premio${lista.length > 1 ? "s" : ""}` } : r;
+  }
+
+  function estadoPendiente(a) {
     const j = jugadorPorToken.get(a.token);
     const pos = j ? Number(j.casilla) || 1 : 1;
     if (a.casilla == null) {
@@ -310,7 +341,8 @@ export default function CarreraFavoritos({ edicion, onGuardado }) {
         <strong>reservado solo para ellos</strong>: nadie más, sea favorito o no, puede caer en esa casilla. Los favoritos con «cualquier
         premio» solo ganan premios que no estén reservados. Mientras no lo tenga a tiro, el dado no le deja
         pasarse de su casilla ni caer en otro premio; cuando lo tiene a 1-{distancia} casillas, cae en él. Cuando ya lo ha ganado, no gana
-        más premios de casilla. Se respetan el máximo de veces y la fecha de cada casilla. En la TV y en el TPV la tirada se ve normal.
+        más premios de casilla, salvo que pulses «🎁 Darle otro premio»: entonces se le asegura uno más (puedes repetirlo las veces
+        que quieras). Se respetan el máximo de veces y la fecha de cada casilla. En la TV y en el TPV la tirada se ve normal.
       </p>
 
       {form.activo && asignaciones.length === 0 && form.soloElegidos && (
@@ -341,8 +373,8 @@ export default function CarreraFavoritos({ edicion, onGuardado }) {
                 const tokens = reservadaPara[op.casilla] || [];
                 const nombres = tokens.map((t) => {
                   const nombre = clientePorClave.get(t)?.nombre || jugadorPorToken.get(t)?.cliente_nombre || "Cliente";
-                  const g = ganadoPorToken.get(t);
-                  return `${nombre}${g && Number(g.casilla) === op.casilla ? " 🏆" : ""}`;
+                  const g = (premiosPorToken.get(t) || []).some((p) => Number(p.casilla) === op.casilla);
+                  return `${nombre}${g ? " 🏆" : ""}`;
                 });
                 return (
                   <tr key={op.casilla}>
@@ -395,7 +427,7 @@ export default function CarreraFavoritos({ edicion, onGuardado }) {
               const c = clientePorClave.get(a.token);
               const j = jugadorPorToken.get(a.token);
               const est = estadoDe(a);
-              const ganado = ganadoPorToken.has(a.token);
+              const ganado = cumplida(a);
               return (
                 <tr key={a.token}>
                   <td style={td}>
@@ -423,7 +455,12 @@ export default function CarreraFavoritos({ edicion, onGuardado }) {
                   <td style={{ ...td, color: est.color, fontWeight: 700 }}>
                     {est.icono} {est.texto}
                   </td>
-                  <td style={td}>
+                  <td style={{ ...td, whiteSpace: "nowrap" }}>
+                    {!bloqueada && ganado && (
+                      <button type="button" style={{ ...boton, marginRight: 6 }} onClick={() => darOtroPremio(a.token)}>
+                        🎁 Darle otro premio
+                      </button>
+                    )}
                     {!bloqueada && (
                       <button type="button" style={botonSecundario} onClick={() => quitar(a.token)}>
                         Quitar
