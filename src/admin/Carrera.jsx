@@ -8,6 +8,7 @@ import CarreraPremioMitad from "./CarreraPremioMitad";
 import CarreraComodin from "./CarreraComodin";
 import CarreraFreno from "./CarreraFreno";
 import CarreraFavoritos from "./CarreraFavoritos";
+import CarreraListaNegra from "./CarreraListaNegra";
 import CarreraSprint from "./CarreraSprint";
 import CarreraClasificacion from "./CarreraClasificacion";
 import { avisoAtencion, avisoOk, boton } from "./lojopolyEstilos";
@@ -22,6 +23,7 @@ const PESTANAS = [
   { id: "villanos", titulo: "Villanos y amigos" },
   { id: "casillas", titulo: "Casillas de premio" },
   { id: "empujon", titulo: "⭐ Favoritos y premios" },
+  { id: "listanegra", titulo: "🚫 Lista negra" },
   { id: "mitad", titulo: "Premio de la mitad (32)" },
   { id: "comodin", titulo: "🃏 Comodín" },
   { id: "freno", titulo: "🐢 Freno al líder" },
@@ -228,6 +230,7 @@ export default function Carrera() {
           {pestana === "villanos" && edicion && <CarreraVillanos edicion={edicion} onGuardado={cargar} />}
           {pestana === "casillas" && edicion && <CarreraCasillasPremio edicion={edicion} />}
           {pestana === "empujon" && edicion && <CarreraFavoritos edicion={edicion} onGuardado={cargar} />}
+          {pestana === "listanegra" && <CarreraListaNegra />}
           {pestana === "mitad" && edicion && <CarreraPremioMitad edicion={edicion} onGuardado={cargar} />}
           {pestana === "comodin" && edicion && <CarreraComodin edicion={edicion} onGuardado={cargar} />}
           {pestana === "freno" && edicion && <CarreraFreno edicion={edicion} onGuardado={cargar} />}
