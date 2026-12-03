@@ -334,6 +334,33 @@ const translations = {
     catalogError: "Error cargando catálogo.",
     onlyBoxes: "Solo por cajas",
     unitsPerBox: "uds/caja",
+    boxSingular: "Caja",
+    boxSingularLower: "caja",
+    unitSingular: "Unidad Suelta",
+    unitSingularLower: "unidad",
+    add: "Añadir",
+    editQuantity: "Editar cantidad",
+    quantity: "Cantidad",
+    done: "Listo",
+    acceptQuantity: "Aceptar cantidad",
+    offer: "Oferta",
+    hello: "Hola",
+    identifiedClient: "Cliente identificado · ventajas personales activadas",
+    checkingLink: "Comprobando enlace personal...",
+    myFavorites: "Mis favoritos",
+    seeAll: "Ver todos",
+    loadingFavorites: "Cargando favoritos...",
+    games: "Juegos",
+    addToFavoritesLine1: "Añadir a",
+    removeFromFavoritesLine1: "Quitar de",
+    favoritesLine2: "Mis Favoritos",
+    addToFavorites: "Añadir a favoritos",
+    removeFromFavorites: "Quitar de favoritos",
+    newOrderTitle: "¿Empezar un pedido nuevo?",
+    newOrderText:
+      "Se vaciará el pedido que tienes ahora en pantalla. Tu pedido ya enviado no se toca ni se cancela, sigue como lo mandaste.",
+    newOrderYes: "Sí, empezar pedido nuevo",
+    cancel: "Cancelar",
     boxOf: "Caja de",
     unitsShort: "uds",
     estimatedTotal: "Valoración aproximada",
@@ -390,6 +417,32 @@ const translations = {
     catalogError: "加载商品出错。",
     onlyBoxes: "只能按箱订购",
     unitsPerBox: "件/箱",
+    boxSingular: "箱",
+    boxSingularLower: "箱",
+    unitSingular: "散件",
+    unitSingularLower: "件",
+    add: "添加",
+    editQuantity: "修改数量",
+    quantity: "数量",
+    done: "完成",
+    acceptQuantity: "确认数量",
+    offer: "优惠",
+    hello: "您好",
+    identifiedClient: "已识别客户 · 专属优惠已开启",
+    checkingLink: "正在验证您的专属链接...",
+    myFavorites: "我的收藏",
+    seeAll: "查看全部",
+    loadingFavorites: "正在加载收藏...",
+    games: "游戏",
+    addToFavoritesLine1: "加入",
+    removeFromFavoritesLine1: "移出",
+    favoritesLine2: "我的收藏",
+    addToFavorites: "加入收藏",
+    removeFromFavorites: "移出收藏",
+    newOrderTitle: "开始一个新订单？",
+    newOrderText: "屏幕上当前的订单将被清空。您已经发送的订单不会被修改或取消，保持原样。",
+    newOrderYes: "是的，开始新订单",
+    cancel: "取消",
     boxOf: "每箱",
     unitsShort: "件",
     estimatedTotal: "预估金额",
@@ -624,6 +677,19 @@ function precioVisibleParaCliente(product) {
   return product.precio_visible ? precio : null;
 }
 
+// "1 caja" / "2 cajas", "1 unidad" / "3 unidades" (en chino no cambia).
+function textoCajas(n, t, mayuscula = false) {
+  const uno = Number(n) === 1;
+  if (mayuscula) return `${n} ${uno ? t.boxSingular : t.boxes}`;
+  return `${n} ${uno ? t.boxSingularLower : t.boxesLower}`;
+}
+
+function textoUnidades(n, t, mayuscula = false) {
+  const uno = Number(n) === 1;
+  if (mayuscula) return `${n} ${uno ? t.unitSingular : t.units}`;
+  return `${n} ${uno ? t.unitSingularLower : t.unitsLower}`;
+}
+
 function unidadesPorCaja(product) {
   const n = Number(product?.unidades_caja);
   return Number.isFinite(n) && n > 0 ? n : null;
@@ -704,8 +770,8 @@ const ProductCard = React.memo(function ProductCard({
         {tieneCantidad && (
           <span style={styles.quantityBadge}>
             {Number(quantity.boxes) > 0
-              ? `${quantity.boxes} ${t.boxes}`
-              : `${quantity.units} ${t.units}`}
+              ? textoCajas(quantity.boxes, t, true)
+              : textoUnidades(quantity.units, t, true)}
           </span>
         )}
       </div>
@@ -772,7 +838,7 @@ const ProductCard = React.memo(function ProductCard({
           onClick={() => onOpenFicha(product.id)}
           style={tieneCantidad ? styles.addButtonActive : styles.addButton}
         >
-          {tieneCantidad ? "Editar cantidad" : "Añadir"}
+          {tieneCantidad ? t.editQuantity : t.add}
         </button>
       </div>
     </article>
@@ -5701,7 +5767,7 @@ export default function App() {
 
               {cargandoCliente && (
                 <div style={styles.clienteSesionCargando}>
-                  Comprobando enlace personal...
+                  {t.checkingLink}
                 </div>
               )}
 
@@ -5714,8 +5780,8 @@ export default function App() {
                     </>
                   ) : (
                     <>
-                      <strong>Hola, {clienteIdentificado.nombre}</strong>
-                      <span>Cliente identificado · ventajas personales activadas</span>
+                      <strong>{t.hello}, {clienteIdentificado.nombre}</strong>
+                      <span>{t.identifiedClient}</span>
                     </>
                   )}
                   <button
@@ -5732,7 +5798,7 @@ export default function App() {
                     }}
                   >
                     <Star size={16} fill={soloFavoritos ? "currentColor" : "none"} />
-                    {soloFavoritos ? "Ver todos" : `Mis favoritos (${favoritos.size})`}
+                    {soloFavoritos ? t.seeAll : `${t.myFavorites} (${favoritos.size})`}
                   </button>
                   {/* Pestaña "Juegos" (Bingo + Sorteo en pantalla de selección),
                       ya disponible para todos los clientes identificados;
@@ -5740,7 +5806,7 @@ export default function App() {
                   {(configuracionBingoCliente || configuracionSorteoCliente || clienteMesVisible || lojopolyVisible) && (
                     <button type="button" onClick={() => setMostrarJuegos(true)} style={styles.bingoButton}>
                       <Grid3X3 size={17} />
-                      Juegos
+                      {t.games}
                     </button>
                   )}
                   {sorteoVisibleParaCliente && sorteoEnDirecto.proximas.length > 0 && (
@@ -5753,7 +5819,7 @@ export default function App() {
                   {sorteoVisibleParaCliente && !sorteoEnDirecto.directo && (
                     <AvisoUltimoGanador ganadores={ganadoresSorteo} getAhora={sorteoEnDirecto.getAhora} />
                   )}
-                  {cargandoFavoritos && <small>Cargando favoritos...</small>}
+                  {cargandoFavoritos && <small>{t.loadingFavorites}</small>}
                   {errorFavoritos && <small style={styles.favoritesError}>{errorFavoritos}</small>}
                 </div>
               )}
@@ -6260,13 +6326,13 @@ export default function App() {
                     }}
                     aria-label={
                       favoritos.has(String(fichaProducto.id))
-                        ? "Quitar de favoritos"
-                        : "Añadir a favoritos"
+                        ? t.removeFromFavorites
+                        : t.addToFavorites
                     }
                     title={
                       favoritos.has(String(fichaProducto.id))
-                        ? "Quitar de favoritos"
-                        : "Añadir a favoritos"
+                        ? t.removeFromFavorites
+                        : t.addToFavorites
                     }
                   >
                     <Star
@@ -6280,15 +6346,15 @@ export default function App() {
                     <span style={styles.fichaFavoriteButtonText}>
                       {favoritos.has(String(fichaProducto.id)) ? (
                         <>
-                          Quitar de
+                          {t.removeFromFavoritesLine1}
                           <br />
-                          Mis Favoritos
+                          {t.favoritesLine2}
                         </>
                       ) : (
                         <>
-                          Añadir a
+                          {t.addToFavoritesLine1}
                           <br />
-                          Mis Favoritos
+                          {t.favoritesLine2}
                         </>
                       )}
                     </span>
@@ -6334,11 +6400,11 @@ export default function App() {
                   </div>
                 )}
 
-                <p style={styles.fichaSectionLabel}>Cantidad</p>
+                <p style={styles.fichaSectionLabel}>{t.quantity}</p>
                 <div style={styles.fichaQuantityCard}>
                 {precioVisibleParaCliente(fichaProducto) !== null && (
                     <div style={styles.fichaPriceWrap}>
-                      <span style={styles.fichaPriceOfferLabel}>Oferta</span>
+                      <span style={styles.fichaPriceOfferLabel}>{t.offer}</span>
                       <span style={styles.fichaPriceValue}>
                         {formatearEuros(precioVisibleParaCliente(fichaProducto))}
                       </span>
@@ -6499,10 +6565,10 @@ export default function App() {
                       style={styles.acceptQuantityButton}
                       onPointerDown={(event) => event.preventDefault()}
                       onClick={() => aceptarCantidad(fichaProducto.id)}
-                      aria-label="Aceptar cantidad"
+                      aria-label={t.acceptQuantity}
                     >
                       <Check size={15} strokeWidth={3} />
-                      <span>Aceptar cantidad</span>
+                      <span>{t.acceptQuantity}</span>
                     </button>
                   )}
                 </div>
@@ -6543,7 +6609,7 @@ export default function App() {
                   onClick={cerrarFichaProducto}
                   style={styles.fichaListoButton}
                 >
-                  Listo
+                  {t.done}
                 </button>
               </div>
             </div>
@@ -6650,18 +6716,15 @@ export default function App() {
       {avisoPedidoPrevio && hayCantidadesConArticulos(quantities) && confirmarPedidoNuevo && (
         <div style={styles.avisoModificacionOverlay}>
           <div style={styles.avisoModificacionPanel}>
-            <h2 style={styles.avisoModificacionTitulo}>¿Empezar un pedido nuevo?</h2>
-            <p style={styles.avisoModificacionTexto}>
-              Se vaciará el pedido que tienes ahora en pantalla. Tu pedido ya enviado no se toca ni se
-              cancela, sigue como lo mandaste.
-            </p>
+            <h2 style={styles.avisoModificacionTitulo}>{t.newOrderTitle}</h2>
+            <p style={styles.avisoModificacionTexto}>{t.newOrderText}</p>
 
             <button
               type="button"
               onClick={empezarPedidoNuevoTrasAviso}
               style={styles.avisoModificacionBotonPrimario}
             >
-              Sí, empezar pedido nuevo
+              {t.newOrderYes}
             </button>
 
             <button
@@ -6669,7 +6732,7 @@ export default function App() {
               onClick={() => setConfirmarPedidoNuevo(false)}
               style={styles.avisoModificacionBotonSecundario}
             >
-              Cancelar
+              {t.cancel}
             </button>
           </div>
         </div>
@@ -6873,9 +6936,9 @@ export default function App() {
                   </div>
 
                   <div style={styles.summaryQuantity}>
-                    {item.boxes ? `${item.boxes} ${t.boxesLower}` : ""}
+                    {item.boxes ? textoCajas(item.boxes, t) : ""}
                     {item.boxes && item.units ? " + " : ""}
-                    {item.units ? `${item.units} ${t.unitsLower}` : ""}
+                    {item.units ? textoUnidades(item.units, t) : ""}
                   </div>
 
                   {item.notes && (
