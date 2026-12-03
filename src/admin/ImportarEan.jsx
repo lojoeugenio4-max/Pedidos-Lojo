@@ -5,6 +5,10 @@
 //     Nunca se borra ninguno. Si un artículo tiene varios EAN, sale en varias
 //     filas y se añaden todos.
 //   - Precio (PVP): se pone en el campo "precio" (vale la última fila con precio).
+//     El check "Precio visible" NO se toca: un artículo que recibe precio por
+//     primera vez se queda con Precio visible = NO hasta que se marque a mano.
+//   - Unidades por caja: se pone en el campo "unidades_caja" (si el CSV trae
+//     esa columna y ya está ejecutada migracion_precio_visible_unidades_caja.sql).
 //
 // Solo se tocan los artículos cuyo Código Lojo coincide con el código del CSV
 // (sin espacios ni ceros a la izquierda). Nunca se crean artículos nuevos.
@@ -48,6 +52,22 @@ function leerPrecio(valor) {
   }
   if (!/^-?\d+(\.\d+)?$/.test(t)) return NaN;
   return Math.round((Number(t) + Number.EPSILON) * 100) / 100;
+}
+
+// Unidades por caja: número entero mayor que 0. "12" -> 12 · "12,00" -> 12 ·
+// "" o "0" -> null (no se toca) · "abc" o "2,5" -> NaN (aviso).
+function leerUnidadesCaja(valor) {
+  const t = String(valor ?? "").trim();
+  if (!t) return null;
+  const n = leerPrecio(t);
+  if (n === null) return null;
+  if (Number.isNaN(n) || n < 0 || !Number.isInteger(n)) return NaN;
+  return n === 0 ? null : n;
+}
+
+function udsCajaActual(articulo) {
+  const n = Number(articulo?.unidades_caja);
+  return Number.isFinite(n) && n > 0 ? n : null;
 }
 
 function precioActual(articulo) {
@@ -147,7 +167,17 @@ function detectarColumnas(cabecera, datos) {
     // La columna con más valores tipo precio ("2,35", "12.50").
     pvp = mejorColumna(cabecera.length, datos, [lojo, ean], (v) => /^\d{1,6}[.,]\d{1,4}\s*€?$/.test(String(v).trim()));
   }
-  return { lojo, ean, pvp };
+  // Unidades por caja: solo por el nombre de la cabecera ("Uds/Caja",
+  // "Unidades caja", "U.C.", "Unid. bulto"...). Sin cabecera se elige a mano.
+  const usadas = [lojo, ean, pvp];
+  const udsCaja = normal.findIndex(
+    (c, i) =>
+      !usadas.includes(i) &&
+      ((/caj|bulto|embal/.test(c) && /(^|[^a-z])(u|ud|uds|unid|unidades|unds)([^a-z]|$)/.test(c)) ||
+        /^u\.?\s*[\/x]?\s*c\.?$/.test(c.trim()) ||
+        /unid\w*\s*(por|x|\/)?\s*caj|uds?\s*(por|x|\/)?\s*caj/.test(c))
+  );
+  return { lojo, ean, pvp, udsCaja };
 }
 
 // Devuelve el índice de la columna donde más filas cumplen la condición, o -1.
@@ -184,7 +214,7 @@ function ordenarCodigos(lista) {
 // códigos de barras sale en varias filas: se AÑADEN todos (nunca se borra
 // ninguno) y para el precio vale la última fila que lo traiga.
 function planImportacion(datos, cols, articulos, opciones) {
-  const { lojo: colLojo, ean: colEan, pvp: colPvp } = cols;
+  const { lojo: colLojo, ean: colEan, pvp: colPvp, udsCaja: colUds = -1 } = cols;
   const { cambiarExistentes, rellenarBlancos } = opciones;
   const porCodigo = mapaPorCodigoLojo(articulos);
   const porId = new Map(articulos.map((a) => [a.id, a]));
@@ -193,6 +223,8 @@ function planImportacion(datos, cols, articulos, opciones) {
   const precioPorArticulo = new Map();
   const sinArticulo = new Set();
   const preciosNoValidos = [];
+  const udsPorArticulo = new Map();
+  const udsNoValidas = [];
   let eansYaEstaban = 0;
   let eansEstropeados = 0;
 
@@ -230,6 +262,36 @@ function planImportacion(datos, cols, articulos, opciones) {
         }
       }
     }
+
+    // Unidades por caja
+    if (colUds > -1) {
+      const uds = leerUnidadesCaja(fila[colUds]);
+      if (uds !== null) {
+        if (Number.isNaN(uds)) {
+          udsNoValidas.push(`${codigoLojo}: "${fila[colUds]}"`);
+        } else if (!articulo) {
+          sinArticulo.add(codigoLojo);
+        } else {
+          udsPorArticulo.set(articulo.id, uds);
+        }
+      }
+    }
+  });
+
+  // Unidades por caja: siempre manda el programa de gestión.
+  let udsCambian = 0;
+  let udsNuevas = 0;
+  let udsIguales = 0;
+  const udsFinal = new Map(); // id -> { antes, uds }
+  udsPorArticulo.forEach((uds, id) => {
+    const antes = udsCajaActual(porId.get(id));
+    if (antes === uds) {
+      udsIguales += 1;
+      return;
+    }
+    if (antes === null) udsNuevas += 1;
+    else udsCambian += 1;
+    udsFinal.set(id, { antes, uds });
   });
 
   // Decidir qué precios se cambian.
@@ -260,7 +322,7 @@ function planImportacion(datos, cols, articulos, opciones) {
   });
 
   // Juntar en un solo cambio por artículo.
-  const ids = new Set([...eansNuevosPorArticulo.keys(), ...precioFinal.keys()]);
+  const ids = new Set([...eansNuevosPorArticulo.keys(), ...precioFinal.keys(), ...udsFinal.keys()]);
   let eansNuevosTotal = 0;
   const cambios = [...ids].map((id) => {
     const a = porId.get(id);
@@ -276,6 +338,11 @@ function planImportacion(datos, cols, articulos, opciones) {
     if (p) {
       datosCambio.precio = p.precio;
       detalle.push(`💶 ${formatoEuros(p.antes)} → ${formatoEuros(p.precio)}`);
+    }
+    const u = udsFinal.get(id);
+    if (u) {
+      datosCambio.unidades_caja = u.uds;
+      detalle.push(`📦 ${u.antes ?? "—"} → ${u.uds} uds/caja`);
     }
     return {
       id,
@@ -299,6 +366,11 @@ function planImportacion(datos, cols, articulos, opciones) {
     if (conPrecioSinTocar) cifras.push({ numero: conPrecioSinTocar, texto: "con precio que no se tocan" });
     if (enBlancoSinTocar) cifras.push({ numero: enBlancoSinTocar, texto: "en blanco que no se tocan" });
   }
+  if (colUds > -1) {
+    cifras.push({ numero: udsCambian, texto: "cambian de uds/caja", verde: udsCambian > 0 });
+    cifras.push({ numero: udsNuevas, texto: "reciben uds/caja", verde: udsNuevas > 0 });
+    cifras.push({ numero: udsIguales, texto: "ya tenían esas uds/caja" });
+  }
   cifras.push({ numero: sinArticulo.size, texto: "códigos Lojo sin artículo" });
 
   const avisos = [];
@@ -313,9 +385,17 @@ function planImportacion(datos, cols, articulos, opciones) {
     );
   }
 
+  if (udsNoValidas.length) {
+    avisos.push(
+      `${udsNoValidas.length} unidades por caja no se entienden (tienen que ser números enteros) y no se han cogido: ${udsNoValidas.slice(0, 8).join(" · ")}${udsNoValidas.length > 8 ? "…" : ""}`
+    );
+  }
+
   return {
     cambios,
     cifras,
+    udsCambian,
+    udsNuevas,
     eansNuevosTotal,
     articulosConEans: eansNuevosPorArticulo.size,
     preciosCambian,
@@ -325,7 +405,7 @@ function planImportacion(datos, cols, articulos, opciones) {
   };
 }
 
-export default function ImportarCsv({ articulos, eansDisponibles, onTerminado }) {
+export default function ImportarCsv({ articulos, eansDisponibles, extrasDisponibles = false, onTerminado }) {
   const inputRef = useRef(null);
   const [abierto, setAbierto] = useState(false);
   // elegir | revisar | guardando | hecho
@@ -335,8 +415,11 @@ export default function ImportarCsv({ articulos, eansDisponibles, onTerminado })
   const [colLojo, setColLojo] = useState(0);
   const [colEan, setColEan] = useState(-1);
   const [colPvp, setColPvp] = useState(-1);
+  const [colUds, setColUds] = useState(-1);
   const [cambiarExistentes, setCambiarExistentes] = useState(true);
-  const [rellenarBlancos, setRellenarBlancos] = useState(false);
+  // Por defecto SÍ se rellenan los precios en blanco: todos los artículos
+  // tienen precio en la ficha, y el cliente solo ve los de "Precio visible".
+  const [rellenarBlancos, setRellenarBlancos] = useState(true);
   const [error, setError] = useState("");
   const [progreso, setProgreso] = useState(0);
   const [fallos, setFallos] = useState([]);
@@ -344,16 +427,18 @@ export default function ImportarCsv({ articulos, eansDisponibles, onTerminado })
 
   // Si la columna eans no existe aún en Supabase, no se importan códigos de barras.
   const colEanEfectiva = eansDisponibles ? colEan : -1;
+  // Igual con Unidades por caja (migracion_precio_visible_unidades_caja.sql).
+  const colUdsEfectiva = extrasDisponibles ? colUds : -1;
 
   const plan = useMemo(() => {
     if (!csv) return null;
     return planImportacion(
       csv.datos,
-      { lojo: colLojo, ean: colEanEfectiva, pvp: colPvp },
+      { lojo: colLojo, ean: colEanEfectiva, pvp: colPvp, udsCaja: colUdsEfectiva },
       articulos,
       { cambiarExistentes, rellenarBlancos }
     );
-  }, [csv, colLojo, colEanEfectiva, colPvp, articulos, cambiarExistentes, rellenarBlancos]);
+  }, [csv, colLojo, colEanEfectiva, colPvp, colUdsEfectiva, articulos, cambiarExistentes, rellenarBlancos]);
 
   function abrir() {
     setAbierto(true);
@@ -364,7 +449,7 @@ export default function ImportarCsv({ articulos, eansDisponibles, onTerminado })
     setProgreso(0);
     setNombreArchivo("");
     setCambiarExistentes(true);
-    setRellenarBlancos(false);
+    setRellenarBlancos(true);
   }
 
   function cerrar() {
@@ -388,6 +473,7 @@ export default function ImportarCsv({ articulos, eansDisponibles, onTerminado })
       setColLojo(columnas.lojo);
       setColEan(columnas.ean);
       setColPvp(columnas.pvp);
+      setColUds(columnas.udsCaja);
       setCsv(leido);
       setFase("revisar");
     } catch (e) {
@@ -405,7 +491,11 @@ export default function ImportarCsv({ articulos, eansDisponibles, onTerminado })
         ? `• Añadir ${plan.eansNuevosTotal} códigos de barras nuevos a ${plan.articulosConEans} artículos`
         : null,
       plan.preciosCambian ? `• Cambiar el precio de ${plan.preciosCambian} artículos que ya tienen PRECIO` : null,
-      plan.preciosNuevos ? `• Añadir precio a ${plan.preciosNuevos} artículos que están en BLANCO` : null,
+      plan.preciosNuevos
+        ? `• Añadir precio a ${plan.preciosNuevos} artículos que están en BLANCO (quedan con Precio visible NO)`
+        : null,
+      plan.udsNuevas ? `• Poner las unidades por caja a ${plan.udsNuevas} artículos que no las tienen` : null,
+      plan.udsCambian ? `• Cambiar las unidades por caja de ${plan.udsCambian} artículos` : null,
     ].filter(Boolean);
     if (!window.confirm(`Se va a:\n\n${lineas.join("\n")}\n\n¿Seguro que quieres continuar?`)) return;
 
@@ -479,9 +569,11 @@ export default function ImportarCsv({ articulos, eansDisponibles, onTerminado })
             {fase === "elegir" && (
               <>
                 <p style={texto}>
-                  Elige el CSV exportado del programa de gestión con el <b>Código Lojo</b>, el <b>código de barras (EAN)</b>{" "}
-                  y el <b>PVP</b>. Se añaden los códigos de barras nuevos (nunca se borra ninguno) y se actualiza el precio.
-                  Solo se tocan los artículos cuyo Código Lojo coincide; nunca se crean artículos nuevos.
+                  Elige el CSV exportado del programa de gestión con el <b>Código Lojo</b>, el <b>código de barras (EAN)</b>, el{" "}
+                  <b>PVP</b> y las <b>unidades por caja</b>. Se añaden los códigos de barras nuevos (nunca se borra
+                  ninguno) y se actualizan el precio y las unidades por caja. El check <b>Precio visible</b> no se toca: los
+                  artículos que reciben precio nuevo quedan con Precio visible NO. Solo se tocan los artículos cuyo Código
+                  Lojo coincide; nunca se crean artículos nuevos.
                 </p>
                 {!eansDisponibles && (
                   <div style={cajaAviso}>
@@ -522,6 +614,15 @@ export default function ImportarCsv({ articulos, eansDisponibles, onTerminado })
                     {selectorColumna(colPvp, setColPvp, true)}
                     <span style={ejemploTexto}>{ejemplo(colPvp)}</span>
                   </label>
+                  <label style={campo}>
+                    <span style={etiqueta}>Columna de Unidades por caja</span>
+                    {extrasDisponibles ? (
+                      selectorColumna(colUds, setColUds, true)
+                    ) : (
+                      <span style={ejemploTexto}>No disponible (falta migracion_precio_visible_unidades_caja.sql)</span>
+                    )}
+                    <span style={ejemploTexto}>{ejemplo(colUdsEfectiva)}</span>
+                  </label>
                 </div>
 
                 {colPvp > -1 && (
@@ -540,7 +641,7 @@ export default function ImportarCsv({ articulos, eansDisponibles, onTerminado })
                         checked={rellenarBlancos}
                         onChange={(e) => setRellenarBlancos(e.target.checked)}
                       />
-                      Añadir precios a artículos en BLANCO
+                      Añadir precios a artículos en BLANCO (quedan con Precio visible NO)
                     </label>
                   </div>
                 )}

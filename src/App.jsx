@@ -333,6 +333,12 @@ const translations = {
     searchedArticles: "Artículos buscados",
     catalogError: "Error cargando catálogo.",
     onlyBoxes: "Solo por cajas",
+    unitsPerBox: "uds/caja",
+    boxOf: "Caja de",
+    unitsShort: "uds",
+    estimatedTotal: "Valoración aproximada",
+    estimatedTotalNote: "Importe orientativo con IVA. El total final puede variar.",
+    estimatedTotalMissing: "sin precio, no incluidos",
     avisoModificacionTitulo: "Ya tienes un pedido enviado hoy",
     avisoModificacionTexto:
       "Todavía estás a tiempo de modificarlo. Al continuar vas a editar el pedido que ya enviaste por WhatsApp; al enviarlo de nuevo, sustituirá al anterior. Si lo que quieres es hacer un pedido distinto, puedes empezar uno nuevo en su lugar.",
@@ -383,6 +389,12 @@ const translations = {
     searchedArticles: "搜索到的商品",
     catalogError: "加载商品出错。",
     onlyBoxes: "只能按箱订购",
+    unitsPerBox: "件/箱",
+    boxOf: "每箱",
+    unitsShort: "件",
+    estimatedTotal: "预估金额",
+    estimatedTotalNote: "含税参考金额，最终金额可能不同。",
+    estimatedTotalMissing: "个商品无价格，未计入",
     avisoModificacionTitulo: "您今天已经提交过一个订单",
     avisoModificacionTexto:
       "您仍可以修改该订单。继续操作将修改您已通过 WhatsApp 发送的订单，再次发送后会替换之前的订单。如果您想下一个不同的新订单，也可以选择新建一个订单。",
@@ -602,6 +614,59 @@ function MiniPromocionesBadge({
 // tarjeta solo se vuelve a dibujar cuando cambian SUS propios datos
 // (su cantidad, si está destacada, si es favorita...), no cuando
 // cambia cualquier cosa en el resto de la app.
+// Precio que ve el cliente: solo si el artículo tiene "Precio visible" = SÍ
+// y un precio mayor que 0. (Si la columna precio_visible aún no existe en
+// Supabase, se comporta como antes: se ve cualquier precio mayor que 0.)
+function precioVisibleParaCliente(product) {
+  const precio = Number(String(product?.precio ?? "").replace(",", "."));
+  if (!Number.isFinite(precio) || precio <= 0) return null;
+  if (product?.precio_visible === undefined) return precio;
+  return product.precio_visible ? precio : null;
+}
+
+function unidadesPorCaja(product) {
+  const n = Number(product?.unidades_caja);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+function formatearEuros(valor) {
+  return `${Number(valor).toLocaleString("es-ES", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })} €`;
+}
+
+// Valoración aproximada del pedido: unidades totales de cada artículo
+// (cajas × unidades por caja + unidades sueltas) × precio de la ficha.
+// Usa el precio de ficha de TODOS los artículos (también los que tienen
+// Precio visible = NO). Los artículos sin precio, o pedidos por cajas sin
+// "Unidades por caja", no se pueden valorar y se cuentan aparte.
+const MINIMO_ARTICULOS_VALORACION = 6; // "más de 5 artículos distintos"
+
+function calcularValoracionPedido(items) {
+  let total = 0;
+  let articulosDistintos = 0;
+  let sinValorar = 0;
+  items.forEach((item) => {
+    if (!(item.boxes > 0 || item.units > 0)) return;
+    articulosDistintos += 1;
+    const precio = Number(String(item.product?.precio ?? "").replace(",", "."));
+    const udsCaja = unidadesPorCaja(item.product);
+    if (!Number.isFinite(precio) || precio <= 0 || (item.boxes > 0 && !udsCaja)) {
+      sinValorar += 1;
+      return;
+    }
+    const unidades = item.boxes * (udsCaja || 0) + item.units;
+    total += unidades * precio;
+  });
+  return {
+    total: Math.round((total + Number.EPSILON) * 100) / 100,
+    articulosDistintos,
+    sinValorar,
+    mostrar: articulosDistintos >= MINIMO_ARTICULOS_VALORACION && total > 0,
+  };
+}
+
 const ProductCard = React.memo(function ProductCard({
   product,
   quantity,
@@ -652,6 +717,12 @@ const ProductCard = React.memo(function ProductCard({
               {product.codigo ? `${product.codigo} · ` : ""}
               {product.name}
             </h3>
+
+            {unidadesPorCaja(product) && (
+              <div style={styles.udsCajaTarjeta}>
+                📦 {t.boxOf} {unidadesPorCaja(product)} {t.unitsShort}
+              </div>
+            )}
 
             <div style={styles.badges}>
               {product.novedad && (
@@ -2524,7 +2595,30 @@ export default function App() {
         setErrorCatalogo(t.catalogError);
       }
 
-      setArticulos(articulosData || []);
+      // "Precio visible" y "Unidades por caja" se cargan aparte: si todavía
+      // no se ha ejecutado migracion_precio_visible_unidades_caja.sql, el
+      // catálogo carga igual que antes (precio visible = el que tenga precio).
+      let articulosConExtras = articulosData || [];
+      if (articulosConExtras.length) {
+        const { data: extrasData, error: extrasError } = await supabase
+          .from("articulos")
+          .select("id, precio_visible, unidades_caja");
+        if (extrasError) {
+          console.warn("Precio visible / Unidades por caja no disponibles todavía:", extrasError.message);
+        } else {
+          const extrasPorId = new Map((extrasData || []).map((fila) => [String(fila.id), fila]));
+          articulosConExtras = articulosConExtras.map((articulo) => {
+            const extra = extrasPorId.get(String(articulo.id));
+            return {
+              ...articulo,
+              precio_visible: Boolean(extra?.precio_visible),
+              unidades_caja: extra?.unidades_caja ?? null,
+            };
+          });
+        }
+      }
+
+      setArticulos(articulosConExtras);
       setDepartamentos(
         Array.from(
           new Map(
@@ -2706,6 +2800,8 @@ export default function App() {
           foto: articulo.foto,
           image: getPublicPhotoUrl(articulo.foto),
           precio: articulo.precio,
+          precio_visible: articulo.precio_visible,
+          unidades_caja: articulo.unidades_caja,
           permite_unidades: articulo.permite_unidades,
           novedad: articulo.novedad,
           oculto: articulo.oculto,
@@ -3185,6 +3281,12 @@ export default function App() {
   const selectedCount = orderedItems.filter(
     (item) => item.boxes > 0 || item.units > 0
   ).length;
+
+  // Valoración aproximada (solo se enseña con más de 5 artículos distintos).
+  const valoracionPedido = useMemo(
+    () => calcularValoracionPedido(orderedItems),
+    [orderedItems]
+  );
 
   const obtenerResumenPedidoRuleta = (itemsPedido = []) => {
     if (!configuracionRuleta || articulosRuleta.length === 0) {
@@ -6234,24 +6336,24 @@ export default function App() {
 
                 <p style={styles.fichaSectionLabel}>Cantidad</p>
                 <div style={styles.fichaQuantityCard}>
-                {fichaProducto.precio !== null &&
-                  fichaProducto.precio !== undefined &&
-                  fichaProducto.precio !== "" &&
-                  Number(fichaProducto.precio) > 0 && (
+                {precioVisibleParaCliente(fichaProducto) !== null && (
                     <div style={styles.fichaPriceWrap}>
                       <span style={styles.fichaPriceOfferLabel}>Oferta</span>
                       <span style={styles.fichaPriceValue}>
-                        {Number(fichaProducto.precio).toLocaleString("es-ES", {
-                          minimumFractionDigits: 2,
-                          maximumFractionDigits: 2,
-                        })}{" "}
-                        €
+                        {formatearEuros(precioVisibleParaCliente(fichaProducto))}
                       </span>
                     </div>
                   )}
                 <div style={styles.quantityGrid}>
                   <div style={styles.quantityRow}>
-                    <span style={styles.quantityLabel}>{t.boxes}</span>
+                    <span style={styles.quantityLabel}>
+                      {t.boxes}
+                      {unidadesPorCaja(fichaProducto) && (
+                        <span style={styles.udsCajaFicha}>
+                          {unidadesPorCaja(fichaProducto)} {t.unitsPerBox}
+                        </span>
+                      )}
+                    </span>
                     <div style={styles.stepperControl}>
                       <button
                         type="button"
@@ -6503,6 +6605,11 @@ export default function App() {
           <div style={styles.summarySmall}>
             {selectedCount} {t.itemsWithQuantity}
           </div>
+          {valoracionPedido.mostrar && (
+            <div style={styles.valoracionBarra}>
+              ≈ {formatearEuros(valoracionPedido.total)}
+            </div>
+          )}
         </div>
 
         <button
@@ -6778,6 +6885,21 @@ export default function App() {
                   )}
                 </div>
               ))
+            )}
+
+            {valoracionPedido.mostrar && orderedItems.length > 0 && (
+              <div style={styles.valoracionCaja}>
+                <div style={styles.valoracionTitulo}>{t.estimatedTotal}</div>
+                <div style={styles.valoracionImporte}>
+                  ≈ {formatearEuros(valoracionPedido.total)}
+                </div>
+                {valoracionPedido.sinValorar > 0 && (
+                  <div style={styles.valoracionNota}>
+                    {valoracionPedido.sinValorar} {t.estimatedTotalMissing}
+                  </div>
+                )}
+                <div style={styles.valoracionNota}>{t.estimatedTotalNote}</div>
+              </div>
             )}
 
             {/* Cliente Comodín: sin nombre ni observaciones; el pedido va
@@ -8488,6 +8610,59 @@ const styles = {
     color: "#94a3b8",
     fontSize: "12px",
     marginTop: "4px",
+  },
+
+  valoracionBarra: {
+    color: "#86efac",
+    fontSize: "15px",
+    fontWeight: "900",
+    marginTop: "2px",
+    whiteSpace: "nowrap",
+  },
+
+  valoracionCaja: {
+    border: "1px solid #bbf7d0",
+    background: "#f0fdf4",
+    color: "#14532d",
+    borderRadius: "14px",
+    padding: "12px",
+    margin: "12px 0",
+    textAlign: "center",
+  },
+
+  valoracionTitulo: {
+    fontSize: "13px",
+    fontWeight: "900",
+    textTransform: "uppercase",
+    letterSpacing: "0.03em",
+  },
+
+  valoracionImporte: {
+    fontSize: "26px",
+    fontWeight: "950",
+    margin: "4px 0",
+  },
+
+  valoracionNota: {
+    fontSize: "12px",
+    fontWeight: "700",
+    color: "#166534",
+    opacity: 0.85,
+  },
+
+  udsCajaTarjeta: {
+    fontSize: "11px",
+    fontWeight: "800",
+    color: "#475569",
+    marginTop: "3px",
+  },
+
+  udsCajaFicha: {
+    display: "block",
+    fontSize: "12px",
+    fontWeight: "700",
+    color: "#64748b",
+    marginTop: "2px",
   },
 
   reviewButton: {

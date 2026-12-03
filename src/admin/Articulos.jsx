@@ -16,6 +16,9 @@ export default function Articulos() {
   // Códigos de barras (EAN): solo se usan si ya existe la columna "eans"
   // (supabase/migracion_eans.sql ejecutada).
   const [eansDisponibles, setEansDisponibles] = useState(false);
+  // "Precio visible" y "Unidades por caja": solo se usan si ya existen las
+  // columnas (supabase/migracion_precio_visible_unidades_caja.sql ejecutada).
+  const [extrasDisponibles, setExtrasDisponibles] = useState(false);
   // Asignación masiva de departamento y de ubicación: artículos marcados
   // en el listado.
   const [seleccionados, setSeleccionados] = useState(() => new Set());
@@ -44,6 +47,8 @@ export default function Articulos() {
     departamento_id: "",
     ubicacion_id: "",
     precio: "",
+    precio_visible: false,
+    unidades_caja: "",
     permite_unidades: true,
     activo: true,
     novedad: false,
@@ -144,6 +149,21 @@ export default function Articulos() {
     }
     setEansDisponibles(!eansError);
 
+    // Precio visible y Unidades por caja: igual, aparte, por si aún no se ha
+    // ejecutado la migración.
+    const extrasPorArticulo = {};
+    const { data: extrasData, error: extrasError } = await supabase
+      .from("articulos")
+      .select("id, precio_visible, unidades_caja");
+    if (extrasError) {
+      console.warn("Precio visible / Unidades por caja no disponibles todavía:", extrasError.message);
+    } else {
+      (extrasData || []).forEach((fila) => {
+        extrasPorArticulo[String(fila.id)] = fila;
+      });
+    }
+    setExtrasDisponibles(!extrasError);
+
     setArticulos(
       (articulosData || []).map((articulo) => {
         const ubicacion = resultadoUbicaciones.porArticulo[String(articulo.id)] || null;
@@ -152,6 +172,12 @@ export default function Articulos() {
           ubicacion,
           ubicacion_id: ubicacion?.id ?? null,
           eans: eansPorArticulo[String(articulo.id)] || [],
+          ...(extrasError
+            ? {}
+            : {
+                precio_visible: Boolean(extrasPorArticulo[String(articulo.id)]?.precio_visible),
+                unidades_caja: extrasPorArticulo[String(articulo.id)]?.unidades_caja ?? null,
+              }),
         };
       })
     );
@@ -214,6 +240,8 @@ export default function Articulos() {
       departamento_id: "",
       ubicacion_id: "",
       precio: "",
+      precio_visible: false,
+      unidades_caja: "",
       permite_unidades: true,
       activo: true,
       novedad: false,
@@ -244,6 +272,8 @@ export default function Articulos() {
       departamento_id: String(articulo.departamento_id || ""),
       ubicacion_id: String(articulo.ubicacion_id || ""),
       precio: articulo.precio ?? "",
+      precio_visible: Boolean(articulo.precio_visible),
+      unidades_caja: articulo.unidades_caja ?? "",
       permite_unidades: Boolean(articulo.permite_unidades),
       activo: Boolean(articulo.activo),
       novedad: Boolean(articulo.novedad),
@@ -321,6 +351,12 @@ export default function Articulos() {
       }
     }
 
+    if (extrasDisponibles && form.precio_visible && (form.precio === "" || !(Number(form.precio) > 0))) {
+      if (!window.confirm('Has marcado "Precio visible" pero el artículo no tiene precio. El cliente no verá ningún precio. ¿Guardar igualmente?')) {
+        return;
+      }
+    }
+
     setGuardando(true);
 
     try {
@@ -362,6 +398,13 @@ export default function Articulos() {
       // (migracion_ubicaciones.sql ejecutada); si no, se guardaría con error.
       if (ubicacionesDisponibles) {
         datosArticulo.ubicacion_id = form.ubicacion_id ? Number(form.ubicacion_id) : null;
+      }
+
+      // Precio visible y Unidades por caja (migracion_precio_visible_unidades_caja.sql).
+      if (extrasDisponibles) {
+        const udsCaja = parseInt(String(form.unidades_caja ?? "").trim(), 10);
+        datosArticulo.precio_visible = Boolean(form.precio_visible);
+        datosArticulo.unidades_caja = Number.isFinite(udsCaja) && udsCaja > 0 ? udsCaja : null;
       }
 
       // Igual con los códigos de barras (migracion_eans.sql).
@@ -660,6 +703,8 @@ export default function Articulos() {
       (articulo) => Array.isArray(articulo.ofertas) && articulo.ofertas.length > 0
     ).length;
     const conPrecio = articulos.filter(tienePrecioRelleno).length;
+    const precioVisible = articulos.filter((articulo) => articulo.precio_visible).length;
+    const sinUdsCaja = articulos.filter((articulo) => !(Number(articulo.unidades_caja) > 0)).length;
     const novedades = articulos.filter((articulo) => articulo.novedad).length;
     const sinDepartamento = articulos.filter((articulo) => !articulo.departamento_id).length;
     const sinLojo = articulos.filter((articulo) => !String(articulo.codigo_lojo || "").trim()).length;
@@ -672,6 +717,8 @@ export default function Articulos() {
       sinFoto,
       conOferta,
       conPrecio,
+      precioVisible,
+      sinUdsCaja,
       novedades,
       sinDepartamento,
       sinLojo,
@@ -708,7 +755,8 @@ export default function Articulos() {
 
     if (!coincideBusqueda(articulo)) return false;
 
-    const { departamento, ubicacion, visibilidad, estado, novedad, foto, lojo, oferta, precio } = filtros;
+    const { departamento, ubicacion, visibilidad, estado, novedad, foto, lojo, oferta, precio, precioVisible, udsCaja } =
+      filtros;
 
     if (departamento === "__ninguno__" && articulo.departamento_id) return false;
     if (
@@ -747,6 +795,13 @@ export default function Articulos() {
     if (precio === "con" && !tienePrecio) return false;
     if (precio === "sin" && tienePrecio) return false;
 
+    if (precioVisible === "si" && !articulo.precio_visible) return false;
+    if (precioVisible === "no" && articulo.precio_visible) return false;
+
+    const tieneUdsCaja = Number(articulo.unidades_caja) > 0;
+    if (udsCaja === "con" && !tieneUdsCaja) return false;
+    if (udsCaja === "sin" && tieneUdsCaja) return false;
+
     return true;
   });
 
@@ -763,6 +818,12 @@ export default function Articulos() {
   // Accesos rápidos: un clic aplica el filtro; otro clic lo quita.
   const accesosRapidos = [
     { campo: "precio", valor: "sin", texto: "💶 Sin precio", total: resumen.total - resumen.conPrecio },
+    ...(extrasDisponibles
+      ? [
+          { campo: "precioVisible", valor: "si", texto: "👁️ Precio visible", total: resumen.precioVisible },
+          { campo: "udsCaja", valor: "sin", texto: "📦 Sin uds/caja", total: resumen.sinUdsCaja },
+        ]
+      : []),
     { campo: "foto", valor: "sin", texto: "📷 Sin foto", total: resumen.sinFoto },
     { campo: "oferta", valor: "con", texto: "🏷️ Con oferta", total: resumen.conOferta },
     { campo: "novedad", valor: "si", texto: "⭐ Novedades", total: resumen.novedades },
@@ -784,6 +845,7 @@ export default function Articulos() {
           <h1 style={title}>Artículos</h1>
           <p style={subtitle}>
             {resumen.total} artículos · {resumen.activos} activos · {resumen.conPrecio} con precio
+            {extrasDisponibles ? ` · ${resumen.precioVisible} con precio visible` : ""}
           </p>
         </div>
 
@@ -791,7 +853,12 @@ export default function Articulos() {
           <button type="button" onClick={cargarDatos} style={refreshButton} title="Volver a cargar los artículos">
             ⟳ Actualizar
           </button>
-          <ImportarEan articulos={articulos} eansDisponibles={eansDisponibles} onTerminado={cargarDatos} />
+          <ImportarEan
+            articulos={articulos}
+            eansDisponibles={eansDisponibles}
+            extrasDisponibles={extrasDisponibles}
+            onTerminado={cargarDatos}
+          />
           <button onClick={nuevoArticulo} style={newButton}>
             + Nuevo artículo
           </button>
@@ -928,6 +995,26 @@ export default function Articulos() {
               <option value="con">Con precio</option>
               <option value="sin">Sin precio</option>
             </FiltroSelect>
+
+            {extrasDisponibles && (
+              <FiltroSelect
+                etiqueta="👁️ Precio visible"
+                valor={filtros.precioVisible}
+                onChange={(v) => cambiarFiltro("precioVisible", v)}
+              >
+                <option value="todos">Todos</option>
+                <option value="si">Precio visible SÍ</option>
+                <option value="no">Precio visible NO</option>
+              </FiltroSelect>
+            )}
+
+            {extrasDisponibles && (
+              <FiltroSelect etiqueta="📦 Uds. por caja" valor={filtros.udsCaja} onChange={(v) => cambiarFiltro("udsCaja", v)}>
+                <option value="todos">Todos</option>
+                <option value="con">Con uds. por caja</option>
+                <option value="sin">Sin uds. por caja</option>
+              </FiltroSelect>
+            )}
 
             <FiltroSelect etiqueta="Foto" valor={filtros.foto} onChange={(v) => cambiarFiltro("foto", v)}>
               <option value="todos">Todos</option>
@@ -1091,6 +1178,7 @@ export default function Articulos() {
                 ubicaciones={ubicaciones}
                 ubicacionesDisponibles={ubicacionesDisponibles}
                 eansDisponibles={eansDisponibles}
+                extrasDisponibles={extrasDisponibles}
                 preview={preview}
                 fotoActual={fotoActual}
                 onChange={cambiarCampo}
@@ -1117,6 +1205,8 @@ function describirFiltros(filtros, departamentos, ubicaciones) {
     lojo: { con: "Con código Lojo", sin: "Sin código Lojo" },
     oferta: { con: "Con oferta", sin: "Sin oferta" },
     precio: { con: "Con precio", sin: "Sin precio" },
+    precioVisible: { si: "Precio visible SÍ", no: "Precio visible NO" },
+    udsCaja: { con: "Con uds. por caja", sin: "Sin uds. por caja" },
   };
   return Object.entries(filtros)
     .filter(([, valor]) => valor !== "todos")
@@ -1189,6 +1279,8 @@ const FILTROS_INICIALES = {
   lojo: "todos",
   oferta: "todos",
   precio: "todos",
+  precioVisible: "todos",
+  udsCaja: "todos",
 };
 
 const page = {

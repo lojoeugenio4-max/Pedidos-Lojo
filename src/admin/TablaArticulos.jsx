@@ -246,6 +246,17 @@ export default function TablaArticulos({
                   ) : (
                     <span style={sinPrecio}>Sin precio</span>
                   )}
+                  {precioFormateado && articulo.precio_visible !== undefined && (
+                    <div
+                      style={articulo.precio_visible ? precioVisibleSi : precioVisibleNo}
+                      title={articulo.precio_visible ? "El cliente ve este precio" : "El cliente NO ve este precio"}
+                    >
+                      {articulo.precio_visible ? "👁️ Visible" : "🙈 No visible"}
+                    </div>
+                  )}
+                  {Number(articulo.unidades_caja) > 0 && (
+                    <div style={udsCajaTexto}>📦 {articulo.unidades_caja} uds/caja</div>
+                  )}
                 </td>
 
                 <td style={td}>
@@ -397,6 +408,9 @@ const departmentText = { fontSize: "13px", fontWeight: 800, color: "#3730a3" };
 
 const priceText = { fontSize: "15px", fontWeight: 900, color: "#166534", whiteSpace: "nowrap" };
 const sinPrecio = { fontSize: "12px", fontWeight: 800, color: "#b45309", whiteSpace: "nowrap" };
+const precioVisibleSi = { fontSize: "11px", fontWeight: 900, color: "#166534", whiteSpace: "nowrap", marginTop: 2 };
+const precioVisibleNo = { fontSize: "11px", fontWeight: 900, color: "#94a3b8", whiteSpace: "nowrap", marginTop: 2 };
+const udsCajaTexto = { fontSize: "11px", fontWeight: 800, color: "#475569", whiteSpace: "nowrap", marginTop: 2 };
 
 const activeBadge = { ...badgeBase, background: "#dcfce7", color: "#166534", fontSize: "12px" };
 const inactiveBadge = { ...badgeBase, background: "#fee2e2", color: "#b91c1c", fontSize: "12px" };

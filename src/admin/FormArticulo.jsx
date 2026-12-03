@@ -7,6 +7,7 @@ export default function FormArticulo({
   ubicaciones = [],
   ubicacionesDisponibles = true,
   eansDisponibles = false,
+  extrasDisponibles = false,
   preview,
   // URL de la foto que ya tiene el artículo (al editar).
   fotoActual = "",
@@ -92,6 +93,21 @@ export default function FormArticulo({
             </label>
 
             <label style={field}>
+              <span style={label}>Unidades por caja</span>
+              <input
+                type="number"
+                inputMode="numeric"
+                min="1"
+                step="1"
+                value={form.unidades_caja ?? ""}
+                onChange={(e) => onChange("unidades_caja", e.target.value.replace(/[^0-9]/g, ""))}
+                style={input}
+                placeholder={extrasDisponibles ? "Sin dato" : "Falta migración"}
+                disabled={!extrasDisponibles}
+              />
+            </label>
+
+            <label style={field}>
               <span style={label}>Código (app)</span>
               <input
                 type="number"
@@ -154,6 +170,18 @@ export default function FormArticulo({
               ayuda="No sale en el catálogo"
               marcado={form.oculto}
               onChange={(v) => onChange("oculto", v)}
+            />
+            <Interruptor
+              texto="Precio visible"
+              ayuda={
+                !extrasDisponibles
+                  ? "Falta ejecutar la migración"
+                  : form.precio_visible
+                    ? "SÍ: el cliente ve el precio"
+                    : "NO: el cliente no ve el precio"
+              }
+              marcado={Boolean(form.precio_visible)}
+              onChange={(v) => extrasDisponibles && onChange("precio_visible", v)}
             />
             <Interruptor
               texto="Novedad"
