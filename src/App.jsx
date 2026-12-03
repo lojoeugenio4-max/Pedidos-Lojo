@@ -8651,18 +8651,20 @@ const styles = {
   },
 
   udsCajaTarjeta: {
-    fontSize: "11px",
-    fontWeight: "800",
-    color: "#475569",
-    marginTop: "3px",
+    fontSize: "14px",
+    fontWeight: "900",
+    color: "#dc2626",
+    marginTop: "4px",
+    lineHeight: "1.15",
   },
 
   udsCajaFicha: {
     display: "block",
-    fontSize: "12px",
-    fontWeight: "700",
-    color: "#64748b",
-    marginTop: "2px",
+    fontSize: "15px",
+    fontWeight: "900",
+    color: "#dc2626",
+    marginTop: "3px",
+    lineHeight: "1.15",
   },
 
   reviewButton: {
