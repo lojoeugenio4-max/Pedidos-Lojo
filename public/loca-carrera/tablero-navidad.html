@@ -1783,7 +1783,7 @@ async function presentar(c, puesto) {
 }
 // Último cliente que ha tirado y cuándo: si el mismo cliente sigue con sus
 // tiradas (un QR con varias), no se vuelve a presentar «TURNO DE…».
-let ultimoTurno = { id: null, en: 0 };
+let ultimoTurno = { id: null, en: 0, n: 0, extraPor: null };
 function rotulo(html, ms = 3200) {
   const r = $('rotulo'); r.innerHTML = html; r.classList.remove('ver'); void r.offsetWidth; r.classList.add('ver');
   clearTimeout(rotulo.t); rotulo.t = setTimeout(() => r.classList.remove('ver'), ms);
@@ -2021,8 +2021,24 @@ async function turno(c) {
   pintar(); cine(true); camaraGeneral(800);
   arrancarPublico(); nivelPublico(.035); speechSynthesis?.cancel?.();
   const seguido = ultimoTurno.id === c.id && Date.now() - ultimoTurno.en < 20000;
-  if (!tiradaRealActual?.extra && !seguido) await presentar(c, puesto);
-  camaraCasilla(c.pos, 2.2, 600); await espera(seguido ? 350 : 600);
+  const nTirada = seguido ? ultimoTurno.n + 1 : 1;
+  const esExtra = !!tiradaRealActual?.extra;
+  if (esExtra || seguido) {
+    // Tirada extra (Palet / Lojo) o siguiente tirada del mismo cliente: un rótulo
+    // grande para que se vea que es OTRA tirada (si no, parecía que no la jugaba).
+    camaraGeneral(600);
+    const nombre = escaparHTML(c.nombre);
+    if (esExtra) {
+      const por = ultimoTurno.extraPor === 'palet' ? '«Compro un palet y tiro otra vez»'
+        : ultimoTurno.extraPor === 'lojo' ? '«De Lojo a Lojo y tiro mientras mi pedido recojo»' : '¡Vuelve a tirar!';
+      sonido.bien(); tintineo(6);
+      await bandera(`<small>🎁 ¡TIRADA EXTRA!</small><b>${nombre}</b><span>${por}</span>`, 2200);
+    } else {
+      sonidoCine.whoosh();
+      await bandera(`<small>🎲 ${nTirada}ª TIRADA</small><b>${nombre}</b><span>¡Sigue tirando!</span>`, 1700);
+    }
+  } else await presentar(c, puesto);
+  camaraCasilla(c.pos, 2.2, 600); await espera(600);
   if (tiradaRealActual) await escenasAntesReal(c, tiradaRealActual);
   let otraVez = true;
   while (otraVez) {
@@ -2044,7 +2060,9 @@ async function turno(c) {
   camaraGeneral(1500); cine(false);
   nivelPublico(.015, 2);
   await terminar(c);
-  ultimoTurno = { id: c.id, en: Date.now() };
+  const evs = tiradaRealActual?.eventos || [];
+  ultimoTurno = { id: c.id, en: Date.now(), n: nTirada,
+    extraPor: evs.some(e => e.tipo === 'palet') ? 'palet' : evs.some(e => e.tipo === 'lojo') ? 'lojo' : null };
   apagarTrasJugada();
   programarTrailer();
 }
