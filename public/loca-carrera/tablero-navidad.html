@@ -1107,15 +1107,25 @@ const CASTIGOS = {
   melon: [{ casillas: 3, prob: 60 }, { casillas: 6, prob: 30 }, { casillas: 10, prob: 10 }],
   jubilado: [{ casillas: 3, prob: 60 }, { casillas: 6, prob: 30 }, { casillas: 10, prob: 10 }],
 };
-let castigoForzado = null, saltarEfecto = false, forzarSinAmigo = false, tiradaRealActual = null;
+let castigoForzado = null, destinoForzado = null, saltarEfecto = false, forzarSinAmigo = false, tiradaRealActual = null;
 function tomarCastigo(lista) { const v = castigoForzado; castigoForzado = null; return v ?? elegirCastigo(lista); }
 function elegirCastigo(lista) {
   const total = lista.reduce((t, c) => t + c.prob, 0); let r = Math.random() * total;
   for (const c of lista) { if ((r -= c.prob) < 0) return c.casillas; }
   return lista[lista.length - 1].casillas;
 }
-// al retroceder nunca se cae en una casilla especial
-function retroceso(pos, n) { let d = Math.max(1, pos - n); while (d > 1 && ESPECIALES[d]) d--; return d; }
+// Al retroceder nunca se cae en una casilla especial. Castigo suave (igual que
+// el servidor): si la casilla es especial, se queda en la normal más cercana
+// hacia delante (sin llegar al villano); solo si no hay ninguna, hacia atrás.
+function retroceso(pos, n) {
+  let d = Math.max(1, pos - n);
+  if (d > 1 && ESPECIALES[d]) {
+    let k = d + 1; while (k < pos && ESPECIALES[k]) k++;
+    if (k < pos) return k;
+    while (d > 1 && ESPECIALES[d]) d--;
+  }
+  return d;
+}
 const destinoDado = (pos, v) => { const t = (pos <= 1 ? 0 : pos) + v; return t > META ? 2 * META - t : t; };
 // El dado lo decide el sistema: nunca lleva a un premio agotado o sin activar,
 // y a la casilla de un villano solo con su % de caída. Si no, saca otro número.
@@ -3295,6 +3305,8 @@ async function reproducirTirada(t) {
       forzarAmigo = true; forzarMelonGana = forzarJubGana = forzarLucasGana = true;
     } else forzarSinAmigo = true;
     castigoForzado = ev.castigo || null;
+    // casilla exacta a la que le manda el servidor (la ficha va ahí en la película)
+    destinoForzado = !ev.anulado && Number(ev.a) >= 1 ? Number(ev.a) : null;
   }
   // caso raro: el servidor dejó la casilla sin efecto
   saltarEfecto = t.tipo_casilla === 'normal' && !!ESPECIALES[t.casilla_dado];
@@ -3302,7 +3314,7 @@ async function reproducirTirada(t) {
   tiradaRealActual = t; ocupado = true;
   try { pararTrailer(); audio(); await turno(c); }
   finally {
-    ocupado = false; tiradaRealActual = null; castigoForzado = null; saltarEfecto = false;
+    ocupado = false; tiradaRealActual = null; castigoForzado = null; destinoForzado = null; saltarEfecto = false;
     forzarAmigo = false; forzarSinAmigo = false; forzarAmigoId = null; forzarMelonGana = forzarJubGana = forzarLucasGana = null;
     c.pos = Math.min(META, Math.max(1, +t.hasta || c.pos)); c.ultimaTirada = Date.now(); pintar();
   }
@@ -3854,7 +3866,9 @@ window.addEventListener('resize', () => { clearTimeout(tResize); tResize = setTi
   // ---------- la escena de un villano (con o sin héroe) ----------
   async function escenaVillanoNavidad(tipo, c, atras) {
     const V = NOMBRES[tipo], f = fichas[c.id];
-    const destino = (tipo === 'vieja' && !atras) ? 1 : retroceso(c.pos, atras);
+    const destino = destinoForzado && destinoForzado < c.pos ? destinoForzado
+      : (tipo === 'vieja' && !atras) ? 1 : retroceso(c.pos, atras);
+    destinoForzado = null;
     forzarAmigoId = null;
     let saleHeroe = tocaAmigo();
     let ganaVillano = saleHeroe ? GANA[tipo]() : true;
