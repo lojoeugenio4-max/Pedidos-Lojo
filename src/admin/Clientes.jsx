@@ -5,10 +5,11 @@ import {
   construirUrlWhatsApp,
   formatearTelefonoWhatsApp,
 } from "../utils/whatsappClientes";
+import { escucharNombreLocutor, grabarNombreLocutor, grabarNombresPendientes } from "../utils/locutorNombre";
 
 const ACTIVO = "activo";
 const INACTIVO = "inactivo";
-const FORMULARIO_VACIO = { nombre: "", telefono: "", estado: ACTIVO, mensaje_bingo_voz: "", codigo_lojo: "", es_pruebas: false, es_comodin: false };
+const FORMULARIO_VACIO = { nombre: "", telefono: "", estado: ACTIVO, mensaje_bingo_voz: "", nombre_locutor: "", codigo_lojo: "", es_pruebas: false, es_comodin: false };
 const PLANTILLA_WHATSAPP_KEY = "lojo_admin_plantilla_whatsapp_clientes";
 const PLANTILLA_WHATSAPP_ANTERIOR = `Hola 👋
 
@@ -62,6 +63,10 @@ _(es siempre el mismo, guárdalo)_
 📲 Sigue las instrucciones para añadirlo a tu pantalla de inicio _(vienen dentro al abrir el enlace)_
 
 ¡Gracias por confiar en nosotros! 🙌`;
+
+function textoLocutorCliente(cliente) {
+  return (cliente.nombre_locutor || "").trim() || (cliente.nombre || "").trim();
+}
 
 function generarToken() {
   if (typeof crypto !== "undefined" && crypto.randomUUID) {
@@ -124,6 +129,7 @@ export default function Clientes() {
     }
   });
   const [colaWhatsApp, setColaWhatsApp] = useState(null);
+  const [grabandoNombres, setGrabandoNombres] = useState(false);
 
   const mostrarAviso = useCallback((tipo, texto) => {
     setAviso({ tipo, texto });
@@ -171,6 +177,14 @@ export default function Clientes() {
   }, [clientes, busqueda]);
 
   const totalActivos = clientes.filter((cliente) => cliente.estado === ACTIVO).length;
+  // El botón y el campo del locutor solo aparecen cuando la migración ya está aplicada.
+  const columnaLocutor = clientes.some((cliente) => "audio_nombre_url" in cliente);
+  const nombresPendientes = clientes.filter(
+    (c) =>
+      !c.es_comodin &&
+      textoLocutorCliente(c) &&
+      !(c.audio_nombre_url && c.audio_nombre_texto === textoLocutorCliente(c))
+  ).length;
 
   function abrirNuevo() {
     setClienteEditando(null);
@@ -186,6 +200,7 @@ export default function Clientes() {
       telefono: cliente.telefono || "",
       estado: cliente.estado === INACTIVO ? INACTIVO : ACTIVO,
       mensaje_bingo_voz: cliente.mensaje_bingo_voz || "",
+      nombre_locutor: cliente.nombre_locutor || "",
       codigo_lojo: cliente.codigo_lojo || "",
       es_pruebas: Boolean(cliente.es_pruebas),
       es_comodin: Boolean(cliente.es_comodin),
@@ -241,6 +256,10 @@ export default function Clientes() {
       if (formulario.es_comodin || (clienteEditando && "es_comodin" in clienteEditando)) {
         datos.es_comodin = Boolean(formulario.es_comodin);
       }
+      // Igual con "nombre_locutor": solo se envía si existe la columna o si se ha escrito algo.
+      if (formulario.nombre_locutor.trim() || (clienteEditando && "nombre_locutor" in clienteEditando)) {
+        datos.nombre_locutor = formulario.nombre_locutor.trim() || null;
+      }
 
       if (clienteEditando) {
         const { data, error } = await supabase
@@ -256,6 +275,7 @@ export default function Clientes() {
           actuales.map((cliente) => (cliente.id === data.id ? data : cliente))
         );
         mostrarAviso("exito", "Cliente actualizado correctamente.");
+        actualizarVozNombre(data);
       } else {
         const token = generarToken();
         const { data, error } = await supabase
@@ -272,6 +292,7 @@ export default function Clientes() {
 
         setClientes((actuales) => [data, ...actuales]);
         mostrarAviso("exito", "Cliente creado correctamente.");
+        actualizarVozNombre(data);
       }
 
       cerrarModal();
@@ -279,6 +300,50 @@ export default function Clientes() {
       mostrarAviso("error", mensajeError(error, "No se pudo guardar el cliente."));
     } finally {
       setGuardando(false);
+    }
+  }
+
+  // Texto que dirá el locutor: el campo propio o, si está vacío, el nombre del cliente.
+  function textoLocutor(cliente) {
+    return (cliente.nombre_locutor || "").trim() || (cliente.nombre || "").trim();
+  }
+
+  // Tras guardar, graba el nombre con ElevenLabs si es nuevo o ha cambiado.
+  // No bloquea: el cliente ya está guardado aunque la voz falle.
+  async function actualizarVozNombre(cliente) {
+    if (!cliente || cliente.es_comodin || !("audio_nombre_url" in cliente)) return;
+    if (cliente.audio_nombre_url && cliente.audio_nombre_texto === textoLocutor(cliente)) return;
+    try {
+      const r = await grabarNombreLocutor(cliente.id);
+      const url = r?.resultados?.[0]?.url;
+      if (url) {
+        setClientes((actuales) =>
+          actuales.map((c) =>
+            c.id === cliente.id ? { ...c, audio_nombre_url: url, audio_nombre_texto: textoLocutor(cliente) } : c
+          )
+        );
+        mostrarAviso("exito", `Cliente guardado y nombre grabado para el locutor: «${textoLocutor(cliente)}».`);
+      }
+    } catch (error) {
+      mostrarAviso("error", `Cliente guardado, pero no se pudo grabar el nombre para el locutor: ${error.message}`);
+    }
+  }
+
+  async function grabarTodosLosNombres() {
+    if (grabandoNombres) return;
+    setGrabandoNombres(true);
+    mostrarAviso("exito", "Grabando nombres para el locutor...");
+    try {
+      const total = await grabarNombresPendientes((hechos, quedan) =>
+        mostrarAviso("exito", `Grabando nombres para el locutor... ${hechos} grabados, quedan ${quedan}.`)
+      );
+      await cargarClientes();
+      mostrarAviso("exito", total ? `Listo: ${total} nombres grabados para el locutor.` : "Todos los nombres ya estaban grabados.");
+    } catch (error) {
+      await cargarClientes();
+      mostrarAviso("error", `No se pudieron grabar todos los nombres: ${error.message}`);
+    } finally {
+      setGrabandoNombres(false);
     }
   }
 
@@ -507,6 +572,17 @@ export default function Clientes() {
         >
           {plantillaAbierta ? "Ocultar mensaje WhatsApp" : "Editar mensaje WhatsApp"}
         </button>
+        {columnaLocutor && (
+          <button
+            type="button"
+            style={styles.botonSecundario}
+            onClick={grabarTodosLosNombres}
+            disabled={grabandoNombres}
+            title="Graba con ElevenLabs los nombres que faltan o que han cambiado"
+          >
+            {grabandoNombres ? "🎙️ Grabando..." : `🎙️ Grabar nombres del locutor${nombresPendientes ? ` (${nombresPendientes})` : ""}`}
+          </button>
+        )}
       </div>
 
       {plantillaAbierta && (
@@ -589,6 +665,16 @@ export default function Clientes() {
                       </td>
                       <td style={styles.td}>
                         <strong>{cliente.nombre}</strong>
+                        {cliente.audio_nombre_url && (
+                          <button
+                            type="button"
+                            style={styles.botonLink}
+                            onClick={() => escucharNombreLocutor(cliente.audio_nombre_url)}
+                            title={`Escuchar al locutor: «${cliente.audio_nombre_texto || ""}»`}
+                          >
+                            🔊
+                          </button>
+                        )}
                         {cliente.es_comodin && (
                           <span style={styles.badgeComodin} title="Cliente Comodín: pedidos de mostrador, sin juegos ni QR">
                             🃏 COMODÍN
@@ -698,6 +784,29 @@ export default function Clientes() {
                 Se lee en voz alta justo después de cada número, solo cuando este cliente juega al Bingo en el bombo.
               </p>
             </Campo>
+            {(columnaLocutor || !clientes.length) && !formulario.es_comodin && (
+              <Campo titulo="Nombre para el locutor (opcional)">
+                <input
+                  style={styles.input}
+                  value={formulario.nombre_locutor}
+                  onChange={(e) => cambiarCampo("nombre_locutor", e.target.value)}
+                  placeholder={formulario.nombre.trim() ? `Si lo dejas vacío dirá: ${formulario.nombre.trim()}` : "Ej: Manolo, Bodega La Macarena"}
+                />
+                <p style={styles.info}>
+                  Es lo que dirá el locutor de la carrera. Si lo dejas vacío, dirá el nombre del cliente. Puedes
+                  escribirlo como suene mejor. Al guardar se graba solo con ElevenLabs.
+                </p>
+                {clienteEditando?.audio_nombre_url && (
+                  <button
+                    type="button"
+                    style={{ ...styles.botonSecundario, marginTop: 8 }}
+                    onClick={() => escucharNombreLocutor(clienteEditando.audio_nombre_url)}
+                  >
+                    🔊 Escuchar cómo suena ahora
+                  </button>
+                )}
+              </Campo>
+            )}
             {!clienteEditando && <p style={styles.info}>El token y el enlace se generan automáticamente.</p>}
             <div style={styles.modalAcciones}>
               <button type="button" style={styles.botonSecundario} onClick={cerrarModal} disabled={guardando}>Cancelar</button>
