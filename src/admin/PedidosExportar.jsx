@@ -58,6 +58,39 @@ function sumarDias(fechaISO, dias) {
   return fechaLocalISO(fecha);
 }
 
+function formatearEuros(valor) {
+  return `${Number(valor || 0).toLocaleString("es-ES", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })} €`;
+}
+
+// Valoración aproximada del pedido, con el MISMO cálculo que ve el cliente
+// en la app antes de enviarlo (calcularValoracionPedido de App.jsx):
+// (cajas × unidades por caja + unidades sueltas) × precio de la ficha.
+// Usa el precio ACTUAL de cada artículo. Los artículos sin precio, o
+// pedidos por cajas sin "Unidades por caja", no se pueden valorar y se
+// cuentan aparte.
+function calcularValoracionLineas(lineas = [], precioPorArticulo = {}) {
+  let total = 0;
+  let sinValorar = 0;
+  lineas.forEach((linea) => {
+    const cajas = Number(linea.cajas || 0);
+    const unidades = Number(linea.unidades || 0);
+    if (!(cajas > 0 || unidades > 0)) return;
+    const datos = linea.articulo_id != null ? precioPorArticulo[linea.articulo_id] : null;
+    const precio = Number(String(datos?.precio ?? "").replace(",", "."));
+    const udsCaja = Number(datos?.unidades_caja);
+    const tieneUdsCaja = Number.isFinite(udsCaja) && udsCaja > 0;
+    if (!Number.isFinite(precio) || precio <= 0 || (cajas > 0 && !tieneUdsCaja)) {
+      sinValorar += 1;
+      return;
+    }
+    total += (cajas * (tieneUdsCaja ? udsCaja : 0) + unidades) * precio;
+  });
+  return { total: Math.round((total + Number.EPSILON) * 100) / 100, sinValorar };
+}
+
 function formatearNumero(valor) {
   return Number(valor || 0).toLocaleString("es-ES", { maximumFractionDigits: 2 });
 }
@@ -144,6 +177,9 @@ export default function PedidosExportar() {
   // Código Lojo ACTUAL de cada artículo (clave: id del artículo), para no
   // depender del código "congelado" que se guardó en el momento del pedido.
   const [codigoLojoPorArticulo, setCodigoLojoPorArticulo] = useState({});
+  // Precio y unidades por caja ACTUALES de cada artículo (clave: id), para
+  // la valoración aproximada del pedido en la vista previa.
+  const [precioPorArticulo, setPrecioPorArticulo] = useState({});
   // Ubicación ACTUAL de cada artículo: ordena ver/imprimir/CSV por código
   // de ubicación (sin ubicación, al final y por orden alfabético).
   const [ubicacionPorArticulo, setUbicacionPorArticulo] = useState({});
@@ -219,14 +255,28 @@ export default function PedidosExportar() {
     })();
 
     (async () => {
-      const { data } = await supabase.from("articulos").select("id, codigo_lojo");
+      let { data, error: errArticulos } = await supabase
+        .from("articulos")
+        .select("id, codigo_lojo, precio, unidades_caja");
+      if (errArticulos) {
+        // Por si la columna unidades_caja aún no existe en Supabase.
+        ({ data } = await supabase.from("articulos").select("id, codigo_lojo, precio"));
+      }
       const mapa = {};
+      const precios = {};
       (data || []).forEach((articulo) => {
         if (articulo.id != null && String(articulo.codigo_lojo || "").trim()) {
           mapa[articulo.id] = String(articulo.codigo_lojo).trim();
         }
+        if (articulo.id != null) {
+          precios[articulo.id] = {
+            precio: articulo.precio,
+            unidades_caja: articulo.unidades_caja,
+          };
+        }
       });
       setCodigoLojoPorArticulo(mapa);
+      setPrecioPorArticulo(precios);
     })();
 
     (async () => {
@@ -1107,6 +1157,25 @@ export default function PedidosExportar() {
               </table>
             </div>
 
+            {(() => {
+              const valoracion = calcularValoracionLineas(pedidoDetalle.lineas, precioPorArticulo);
+              return (
+                <div style={valoracionCaja}>
+                  <div style={valoracionTitulo}>Valoración aproximada</div>
+                  <div style={valoracionImporte}>≈ {formatearEuros(valoracion.total)}</div>
+                  {valoracion.sinValorar > 0 && (
+                    <div style={valoracionNota}>
+                      {valoracion.sinValorar}{" "}
+                      {valoracion.sinValorar === 1 ? "artículo sin precio, no incluido" : "artículos sin precio, no incluidos"}
+                    </div>
+                  )}
+                  <div style={valoracionNota}>
+                    Importe orientativo con IVA, con los precios actuales de la ficha (igual que lo ve el cliente).
+                  </div>
+                </div>
+              );
+            })()}
+
             <div style={piePresupuestoModal}>
               <span>
                 Total: {pedidoDetalle.totalLineas} líneas · {formatearNumero(pedidoDetalle.totalCajas)} cajas ·{" "}
@@ -1489,6 +1558,25 @@ const botonCerrarModal = {
   fontWeight: 700,
   color: "#374151",
 };
+
+// Mismo aspecto que la caja de valoración que ve el cliente en la app.
+const valoracionCaja = {
+  border: "1px solid #bbf7d0",
+  background: "#f0fdf4",
+  color: "#14532d",
+  borderRadius: "14px",
+  padding: "12px",
+  margin: "12px 0",
+  textAlign: "center",
+};
+const valoracionTitulo = {
+  fontSize: "13px",
+  fontWeight: 900,
+  textTransform: "uppercase",
+  letterSpacing: "0.03em",
+};
+const valoracionImporte = { fontSize: "26px", fontWeight: 950, margin: "4px 0" };
+const valoracionNota = { fontSize: "12px", fontWeight: 700, color: "#166534", opacity: 0.85 };
 
 const piePresupuestoModal = {
   display: "flex",

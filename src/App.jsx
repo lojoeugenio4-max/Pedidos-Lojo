@@ -38,6 +38,8 @@ import { AvisoUltimoGanador, ListaGanadoresSorteo, useGanadoresSorteo } from "./
 import LojoPolyJuego from "./components/lojopoly/LojoPolyJuego";
 import CarreraClienteMes from "./components/clienteMes/CarreraClienteMes";
 import PremioClienteMes from "./components/clienteMes/PremioClienteMes";
+import RecordatorioNovedades from "./components/RecordatorioNovedades";
+import { cargarNovedadesVigentes } from "./utils/novedades";
 import {
   faltanArticulosClienteMes,
   puntosConTurboClienteMes,
@@ -366,6 +368,15 @@ const translations = {
     estimatedTotal: "Valoración aproximada",
     estimatedTotalNote: "Importe orientativo con IVA. El total final puede variar.",
     estimatedTotalMissing: "sin precio, no incluidos",
+    perUnit: "/ud",
+    novedadesTitulo: "¿Has visto nuestras novedades?",
+    novedadesTexto:
+      "Todavía no llevas estos artículos en tu pedido. Puedes añadir cajas o unidades aquí mismo antes de enviarlo.",
+    novedadesAnadido: "Añadido a tu pedido",
+    novedadesSoloCajas: "Solo se vende por cajas",
+    novedadesEnviar: "No, gracias. Enviar mi pedido",
+    novedadesEnviarConAnadidos: "Enviar mi pedido",
+    novedadesSeguir: "Seguir pidiendo en todo el surtido",
     avisoModificacionTitulo: "Ya tienes un pedido enviado hoy",
     avisoModificacionTexto:
       "Todavía estás a tiempo de modificarlo. Al continuar vas a editar el pedido que ya enviaste por WhatsApp; al enviarlo de nuevo, sustituirá al anterior. Si lo que quieres es hacer un pedido distinto, puedes empezar uno nuevo en su lugar.",
@@ -448,6 +459,14 @@ const translations = {
     estimatedTotal: "预估金额",
     estimatedTotalNote: "含税参考金额，最终金额可能不同。",
     estimatedTotalMissing: "个商品无价格，未计入",
+    perUnit: "/件",
+    novedadesTitulo: "看看我们的新品？",
+    novedadesTexto: "您的订单里还没有这些商品。发送前可以直接在这里添加箱数或件数。",
+    novedadesAnadido: "已加入订单",
+    novedadesSoloCajas: "只按箱出售",
+    novedadesEnviar: "不用了，发送订单",
+    novedadesEnviarConAnadidos: "发送订单",
+    novedadesSeguir: "继续选购全部商品",
     avisoModificacionTitulo: "您今天已经提交过一个订单",
     avisoModificacionTexto:
       "您仍可以修改该订单。继续操作将修改您已通过 WhatsApp 发送的订单，再次发送后会替换之前的订单。如果您想下一个不同的新订单，也可以选择新建一个订单。",
@@ -1074,6 +1093,25 @@ export default function App() {
   const [campoCantidadActivo, setCampoCantidadActivo] = useState(null);
   const [departmentDropdownOpen, setDepartmentDropdownOpen] = useState(false);
   const [showOrderSummary, setShowOrderSummary] = useState(false);
+
+  // Novedades (Admin → 🆕 Novedades): ids de los artículos que queremos
+  // vender en estas fechas. Si el cliente va a enviar el pedido sin
+  // llevar alguno, se le recuerdan en un recuadro (recordatorioNovedades
+  // guarda los ids que se enseñan en ese recuadro, o null si no está).
+  const [novedadesVigentes, setNovedadesVigentes] = useState([]);
+  const [recordatorioNovedades, setRecordatorioNovedades] = useState(null);
+
+  useEffect(() => {
+    let cancelado = false;
+    // Se recargan también al abrir el resumen, por si el Admin acaba de
+    // añadir o quitar alguna novedad o ha cambiado el día.
+    cargarNovedadesVigentes(supabase).then((ids) => {
+      if (!cancelado) setNovedadesVigentes(ids);
+    });
+    return () => {
+      cancelado = true;
+    };
+  }, [showOrderSummary]);
   const [selectedImage, setSelectedImage] = useState(null);
   const [logoError, setLogoError] = useState(false);
   const [language, setLanguage] = useState(
@@ -4903,10 +4941,22 @@ export default function App() {
     setAvisoAbrirWhatsapp(whatsappUrlPreparada);
   }
 
-  const sendByWhatsApp = async () => {
+  const sendByWhatsApp = async (opciones) => {
     // Corte inmediato y síncrono si ya hay un envío en curso (doble toque).
     if (enviandoPedidoRef.current) {
       return;
+    }
+
+    // NOVEDADES: antes de enviar, si el cliente no lleva alguno de los
+    // artículos de Novedades vigentes, se le enseña el recordatorio. Desde
+    // ahí puede añadirlos, enviar igualmente (saltarNovedades) o volver a
+    // seguir pidiendo. El Cliente Comodín (personal de Cash Lojo) no lo ve.
+    if (opciones?.saltarNovedades !== true && !esComodin && orderedItems.length > 0) {
+      const faltan = novedadesSinPedir();
+      if (faltan.length > 0) {
+        setRecordatorioNovedades(faltan);
+        return;
+      }
     }
     enviandoPedidoRef.current = true;
     setEnviandoPedido(true);
@@ -4937,6 +4987,18 @@ export default function App() {
   };
 
 
+
+  // Ids de las Novedades vigentes que están en el catálogo del cliente y
+  // que todavía no lleva en el pedido.
+  const novedadesSinPedir = () => {
+    if (!novedadesVigentes.length) return [];
+    const visibles = new Set(productosVisibles.map((p) => String(p.id)));
+    return novedadesVigentes.filter((id) => {
+      if (!visibles.has(id)) return false;
+      const q = quantities[id] || {};
+      return !(Number(q.boxes) > 0 || Number(q.units) > 0);
+    });
+  };
 
   const sendByWhatsAppInterno = async () => {
     if (!orderedItems.length) {
@@ -6981,7 +7043,7 @@ export default function App() {
             <div style={styles.summaryActions}>
               <button
                 type="button"
-                onClick={sendByWhatsApp}
+                onClick={() => sendByWhatsApp()}
                 disabled={enviandoPedido}
                 style={{
                   ...styles.sendButton,
@@ -7014,6 +7076,30 @@ export default function App() {
             </div>
           </div>
         </div>
+      )}
+
+      {recordatorioNovedades && recordatorioNovedades.length > 0 && (
+        <RecordatorioNovedades
+          productos={recordatorioNovedades
+            .map((id) => productosVisibles.find((p) => String(p.id) === id))
+            .filter(Boolean)}
+          quantities={quantities}
+          t={t}
+          enviando={enviandoPedido}
+          precioDe={precioVisibleParaCliente}
+          formatearEuros={formatearEuros}
+          onStep={stepQuantity}
+          onSet={updateQuantity}
+          onEnviar={() => {
+            setRecordatorioNovedades(null);
+            sendByWhatsApp({ saltarNovedades: true });
+          }}
+          onSeguirPidiendo={() => {
+            setRecordatorioNovedades(null);
+            setShowOrderSummary(false);
+          }}
+          onCerrar={() => setRecordatorioNovedades(null)}
+        />
       )}
     </div>
   );

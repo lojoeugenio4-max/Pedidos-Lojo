@@ -43,6 +43,12 @@ export default function MenuAdmin({
       descripcion: "Promociones y avisos",
     },
     {
+      id: "novedades",
+      icono: "🆕",
+      titulo: "Novedades",
+      descripcion: "Recordar artículos al enviar",
+    },
+    {
       id: "promociones",
       icono: "🎁",
       titulo: "Promociones",

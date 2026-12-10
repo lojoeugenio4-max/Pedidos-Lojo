@@ -5,6 +5,7 @@ import Departamentos from "./Departamentos";
 import Ubicaciones from "./Ubicaciones";
 import BusquedaFoto from "./BusquedaFoto";
 import Ofertas from "./Ofertas";
+import Novedades from "./Novedades";
 import Pushes from "./Pushes";
 import Estadisticas from "./Estadisticas";
 import Regalos from "./Regalos";
@@ -29,6 +30,7 @@ const OPCIONES_VALIDAS = [
   "departamentos",
   "ubicaciones",
   "ofertas",
+  "novedades",
   "promociones",
   "pushes",
   "estadisticas",
@@ -238,6 +240,7 @@ function PanelAdmin() {
             {opcion === "ubicaciones" && <Ubicaciones />}
             {opcion === "busqueda-foto" && <BusquedaFoto />}
             {opcion === "ofertas" && <Ofertas />}
+            {opcion === "novedades" && <Novedades />}
             {opcion === "clientes" && <Clientes />}
             {opcion === "promociones" && <Promociones />}
             {opcion === "pushes" && <Pushes />}
