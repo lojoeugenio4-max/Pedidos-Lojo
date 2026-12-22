@@ -66,6 +66,11 @@ export default function HipodromoTV({ cliente = null, tirada = null }) {
       if (!datosRef.current) setAviso("No se han podido cargar los datos del hipódromo.");
       return;
     }
+    // Vídeos apagados en «Villanos y héroes»: tampoco salen en la carrera de exhibición.
+    if (data?.edicion?.id) {
+      const { data: ed } = await supabase.from("hipodromo_ediciones").select("escenas_apagadas").eq("id", data.edicion.id).maybeSingle();
+      data.edicion.escenas_apagadas = ed?.escenas_apagadas || [];
+    }
     datosRef.current = data;
     setAviso(data ? "" : "El Grand National todavía no está creado en el Admin.");
     if (data) mandar("hip-datos", { datos: data });
