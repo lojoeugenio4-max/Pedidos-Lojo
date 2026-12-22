@@ -26,6 +26,9 @@ const IMAGES_CACHE_NAME = "cash-lojo-images-v1";
 const MAX_IMAGENES_EN_CACHE = 1200;
 
 function esFotoDeProducto(url) {
+  // Los vídeos y audios del hipódromo no son fotos: los carga el navegador
+  // directamente (van a trozos y por aquí se cortarían).
+  if (url.pathname.includes("/storage/v1/object/public/hipodromo/")) return false;
   return url.hostname.endsWith(".supabase.co") && url.pathname.includes("/storage/v1/object/public/");
 }
 

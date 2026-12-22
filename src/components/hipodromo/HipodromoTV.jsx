@@ -11,9 +11,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "../../supabaseClient";
 import { urlFotoArticulo } from "../../admin/lojopolyEstilos";
 import { RUTA_JUEGO } from "../../utils/hipodromoReglas";
+import { listarMedios } from "../../utils/hipodromoMedios";
 import { enviarHipodromo, escucharHipodromo } from "../../utils/hipodromoCanal";
 
 const REFRESCO_MS = 15000;
+const REFRESCO_MEDIOS_MS = 60000;
 // Tiradas ya enseñadas: al volver a abrirse el hipódromo no se repite la última.
 const yaMandadas = new Set();
 
@@ -33,6 +35,7 @@ export default function HipodromoTV({ cliente = null, tirada = null }) {
   const iframeRef = useRef(null);
   const listoRef = useRef(false);
   const datosRef = useRef(null);
+  const mediosRef = useRef(null);
   const clienteRef = useRef(cliente);
   const tiradaRef = useRef(tirada);
   clienteRef.current = cliente;
@@ -68,6 +71,21 @@ export default function HipodromoTV({ cliente = null, tirada = null }) {
     if (data) mandar("hip-datos", { datos: data });
   }, [mandar]);
 
+  // Vídeos y audios subidos en el Admin. Si falla, se juega con los originales.
+  const refrescarMedios = useCallback(async () => {
+    try {
+      mediosRef.current = await listarMedios();
+      mandar("hip-medios", { medios: mediosRef.current });
+    } catch (err) {
+      console.warn("Hipódromo TV: no se pudieron leer los vídeos y audios:", err);
+    }
+  }, [mandar]);
+  useEffect(() => {
+    refrescarMedios();
+    const t = window.setInterval(refrescarMedios, REFRESCO_MEDIOS_MS);
+    return () => window.clearInterval(t);
+  }, [refrescarMedios]);
+
   useEffect(() => {
     refrescar();
     const intervalo = window.setInterval(refrescar, REFRESCO_MS);
@@ -76,6 +94,7 @@ export default function HipodromoTV({ cliente = null, tirada = null }) {
       const m = e.data || {};
       if (m.tipo === "hip-listo") {
         listoRef.current = true;
+        if (mediosRef.current) mandar("hip-medios", { medios: mediosRef.current });
         if (datosRef.current) mandar("hip-datos", { datos: datosRef.current });
         mandarCliente();
         mandarTirada();

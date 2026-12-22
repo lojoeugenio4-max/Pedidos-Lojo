@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase } from "../supabaseClient";
 import HipodromoConfiguracion from "./HipodromoConfiguracion";
 import HipodromoVillanos from "./HipodromoVillanos";
+import HipodromoMedios from "./HipodromoMedios";
 import HipodromoSetos from "./HipodromoSetos";
 import HipodromoRegalos from "./HipodromoRegalos";
 import HipodromoFavoritos from "./HipodromoFavoritos";
@@ -14,6 +15,7 @@ import HipodromoPremioFinal from "./HipodromoPremioFinal";
 import HipodromoClasificacion from "./HipodromoClasificacion";
 import { avisoAtencion, avisoError, avisoOk, boton } from "./lojopolyEstilos";
 import { ESTADOS_CARRERA } from "./Carrera";
+import { listarMedios } from "../utils/hipodromoMedios";
 import { CLAVE_PRUEBA, RUTA_JUEGO } from "../utils/hipodromoReglas";
 
 // Admin del GRAND NATIONAL LOJO (hipódromo). Mismo funcionamiento que La Loca
@@ -24,6 +26,7 @@ const PESTANAS = [
   { id: "configuracion", titulo: "Configuración y tiradas" },
   { id: "villanos", titulo: "😈 Villanos y héroes" },
   { id: "setos", titulo: "🌿 Setos y locutor" },
+  { id: "medios", titulo: "🎬 Vídeos y audios" },
   { id: "regalos", titulo: "🎁 Casillas de regalo" },
   { id: "favoritos", titulo: "⭐ Favoritos y premios" },
   { id: "listanegra", titulo: "🚫 Lista negra" },
@@ -127,6 +130,7 @@ export default function Hipodromo() {
         barra_niveles: edicion.barra_niveles,
         caida_casillas: edicion.caida_casillas,
         escenas_apagadas: edicion.escenas_apagadas,
+        medios: await listarMedios().catch(() => null),
       };
     }
     try {
@@ -185,7 +189,7 @@ export default function Hipodromo() {
 
       <div style={barraPestanas} role="tablist">
         {PESTANAS.map((p) => {
-          const deshabilitada = !edicion && p.id !== "configuracion";
+          const deshabilitada = !edicion && p.id !== "configuracion" && p.id !== "medios";
           return (
             <button
               key={p.id}
@@ -210,6 +214,7 @@ export default function Hipodromo() {
           {pestana === "configuracion" && <HipodromoConfiguracion edicion={edicion} onGuardado={cargar} />}
           {pestana === "villanos" && edicion && <HipodromoVillanos edicion={edicion} onGuardado={cargar} />}
           {pestana === "setos" && edicion && <HipodromoSetos edicion={edicion} onGuardado={cargar} />}
+          {pestana === "medios" && <HipodromoMedios />}
           {pestana === "regalos" && edicion && <HipodromoRegalos edicion={edicion} />}
           {pestana === "favoritos" && edicion && <HipodromoFavoritos edicion={edicion} onGuardado={cargar} />}
           {pestana === "listanegra" && <HipodromoListaNegra />}

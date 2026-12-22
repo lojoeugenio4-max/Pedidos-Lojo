@@ -11,7 +11,7 @@ import { enviarHipodromo, escucharHipodromo } from "../../utils/hipodromoCanal";
 import { VILLANOS } from "../../utils/hipodromoReglas";
 
 // Si la TV no avisa de que ha terminado (se ha cerrado, p. ej.), se sigue.
-const ESPERA_MAX_MS = 150000;
+const ESPERA_MAX_MS = 240000;
 
 export function textoPremio(p) {
   const articulo = p?.articulo?.nombre ? `${p.cantidad || 1} ${Number(p.cantidad) === 1 ? (p.formato === "cajas" ? "caja" : "unidad") : p.formato || ""} de ${p.articulo.nombre}`.replace(/\s+/g, " ") : "";

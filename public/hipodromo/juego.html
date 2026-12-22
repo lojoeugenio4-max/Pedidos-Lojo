@@ -232,7 +232,8 @@ const ESCENAS={
   elias_pista:{heroe:'ELÍAS',v:'tacano',titulo:'Agua para el Tacaño',txt:'Gira el aspersor, empapa al Tacaño y le estropea el mando',video:'esc_elias_heroe.mp4',sonido:true}
 };
 /* vídeo de las casillas de regalo (con el jingle). El premio lo escribe el juego al acabar. */
-const REGALO={video:'esc_regalo.mp4',sonido:true};
+for(const k in ESCENAS)ESCENAS[k].id=k;
+const REGALO={id:'regalo',video:'esc_regalo.mp4',sonido:true};
 let CAIDA=3,SIN_CAIDAS=false,APAGADAS=[],NIVELES=null;
 let ESP={13:{t:'regalo'},24:{t:'villano',v:'ogro'},33:{t:'regalo'},43:{t:'villano',v:'tacano'},49:{t:'villano',v:'elias'},58:{t:'regalo'},69:{t:'villano',v:'lon'},
            88:{t:'regalo'},104:{t:'villano',v:'ogro'},113:{t:'regalo'},123:{t:'villano',v:'tacano'},129:{t:'villano',v:'elias'},138:{t:'regalo'},149:{t:'villano',v:'lon'}};
@@ -241,6 +242,39 @@ const txtRegalo=e=>e.clase==='tirada'?'+'+e.valor+(e.valor===1?' TIRADA':' TIRAD
 const vivas=a=>(a||[]).filter(k=>!APAGADAS.includes(k));
 function sorteaCastigo(V){const c=V.castigos;if(!c||!c.length)return V.n;let x=Math.random()*c.reduce((s,q)=>s+(+q.prob||0),0);for(const q of c){x-=+q.prob||0;if(x<0)return Math.max(1,+q.casillas||1)}return V.n}
 /* configuración del Admin: barra, caída, casillas y (solo en la prueba) porcentajes */
+/* ---------- VÍDEOS Y AUDIOS DEL ADMIN ----------
+   Llegan en medios=[{id,tipo,clave,url,con_nombre,orden,nombre,activo}] y apagados=['escena:joaqui','bloque:7','frase:caida:1'…].
+   De cada escena se elige al azar entre lo que esté encendido; si algo falla, suena o sale el original. */
+let MEDIOS=[],APAGADOS=new Set(),firmaMedios='';const LOCAL={};
+const BLOQUES_ORIG=[['spk_1.mp4','Bienvenida'],['spk_2.mp4','Cómo se participa'],['spk_3.mp4','El dado'],['spk_4.mp4','Los setos'],['spk_5.mp4','Remontar'],
+  ['spk_6.mp4','Los villanos'],['spk_7.mp4','Los héroes'],['spk_8.mp4','Los regalos'],['spk_9.mp4','Emoción'],['spk_10.mp4','Haz tu pedido']];
+const alAzar=a=>a[Math.floor(Math.random()*a.length)];
+const propios=(tipo,clave)=>MEDIOS.filter(m=>m.tipo===tipo&&m.clave===clave);
+function videoDe(S){const a=propios('escena',S.id).map(m=>LOCAL[m.id]||m.url);if(!APAGADOS.has('escena:'+S.id)||!a.length)a.push(S.video);return alAzar(a)}
+function ponerMedios(d){
+  const f=JSON.stringify(d||{});if(f===firmaMedios)return;firmaMedios=f;
+  MEDIOS=((d&&d.medios)||[]).filter(m=>m.activo&&m.url);APAGADOS=new Set((d&&d.apagados)||[]);
+  const b=[...BLOQUES_ORIG.map((x,i)=>({o:i+1,x,on:!APAGADOS.has('bloque:'+(i+1))})),...MEDIOS.filter(m=>m.tipo==='bloque').map(m=>({o:+m.orden,x:[m.url,m.nombre,m.id],on:true}))].filter(q=>q.on).sort((p,q)=>p.o-q.o).map(q=>q.x);
+  SPEAKER.bloques=b.length?b:BLOQUES_ORIG;if(!spkOn)spkN%=SPEAKER.bloques.length;pintarBloques();
+  bajarMedios();cargarFrasesPropias();
+}
+/* se bajan enteros antes de necesitarlos, para que no se corten en la TV */
+let bajando=false;
+async function bajarMedios(){if(bajando)return;bajando=true;
+  for(let i=0;i<MEDIOS.length;i++){const m=MEDIOS[i];if(m.tipo==='frase'||LOCAL[m.id])continue;
+    try{const r=await fetch(m.url);if(r.ok)LOCAL[m.id]=URL.createObjectURL(await r.blob())}catch(_){}}
+  bajando=false}
+const frasePedida={};
+function cargarFrasesPropias(){if(!AC)return;MEDIOS.filter(m=>m.tipo==='frase'&&!frasePedida[m.id]).forEach(m=>{frasePedida[m.id]=1;
+  fetch(m.url).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>AC.decodeAudioData(b)).then(b=>{NARR['loc_@'+m.id]=b}).catch(()=>{delete frasePedida[m.id]})})}
+const variante=m=>m.con_nombre==='antes'?['N','@'+m.id]:m.con_nombre==='despues'?['@'+m.id,'N']:['@'+m.id];
+/* frase propia para «antes:…», «despues:…» o «reposo»; null = toca la original */
+function frasePropia(mom,r){
+  const nb=nombreBuf(r),a=propios('frase',mom).filter(m=>NARR['loc_@'+m.id]&&(m.con_nombre==='no'||nb)).map(variante);
+  if(!a.length)return null;if(!APAGADOS.has('frase:'+mom+':0'))a.push(null);
+  const v=alAzar(a);return v&&v.map(k=>k==='N'?nb:NARR['loc_'+k]);
+}
+function decirAntes(k,r){const p=frasePropia('antes:'+k,r);if(p)return decir(p,true);return decirCon(TROZOS.antes[k],r)}
 function ponerConfig(c){
   if(c.barra_niveles)NIVELES=c.barra_niveles;
   if(+c.caida_casillas>0)CAIDA=+c.caida_casillas;
@@ -368,7 +402,7 @@ function trozo(t,sinNombre){
 const nombreBuf=r=>r&&(NOMBRE_BUF[r.id]||NARR[NOMBRE_KEY[r.id]])||null;
 /* dice un trozo y, si el cliente tiene nombre grabado, lo añade detrás */
 function decirCon(t,r){const n=nombreBuf(r),b=trozo(t,!n);return !!b&&decir([b,n],true)}
-function comentar(id){const t=TROZOS.despues[id],b=t&&trozo(t);return !!b&&decir([b],true)}
+function comentar(id){const p=frasePropia('despues:'+id,yo());if(p)return decir(p,true);const t=TROZOS.despues[id],b=t&&trozo(t);return !!b&&decir([b],true)}
 let vozFuentes=[];
 const hablando=()=>!!(AC&&AC.state==='running'&&!silencio&&AC.currentTime<vozFin);
 function iniciarAudio(){
@@ -395,6 +429,7 @@ function iniciarAudio(){
   const lfo=AC.createOscillator();lfo.frequency.value=.23;const lfoG=AC.createGain();lfoG.gain.value=.012;lfo.connect(lfoG);lfoG.connect(publico.gain);
   ns.connect(bp);bp.connect(publico);publico.connect(AC.destination);ns.start();lfo.start();
   publico.gain.setTargetAtTime(silencio?0:.045,AC.currentTime,1.2);
+  cargarFrasesPropias();
   for(const k in PRE)PRE[k].then(b=>AC.decodeAudioData(b.slice(0))).then(buf=>{NARR[k]=buf}).catch(()=>{});
 }
 function callarLocutor(){cartel=[];if(!spkOn)avisoS.hidden=true;vozFuentes.forEach(x=>{try{x.stop()}catch(_){}});vozFuentes=[];vozFin=0}
@@ -414,7 +449,8 @@ function narrar(k){return decir([NARR[k]],true)}
 /* elige al azar una frase del momento ev; con nombre grabado prefiere las que lo dicen */
 function locutor(ev,r,cortar=true){
   r=r||yo();const nb=r&&(NOMBRE_BUF[r.id]||NARR[NOMBRE_KEY[r.id]]);
-  let ops=FRASES[ev].filter(v=>(nb||!v.includes('N'))&&!(CAIDA!==3&&v.includes('caida_1b')));   /* esa frase dice «tres casillas» */if(!ops.length)return false;
+  const propias=propios('frase',ev).filter(m=>NARR['loc_@'+m.id]).map(variante),orig=FRASES[ev].filter((v,i)=>!APAGADOS.has('frase:'+ev+':'+i));
+  let ops=[...(orig.length||propias.length?orig:FRASES[ev]),...propias].filter(v=>(nb||!v.includes('N'))&&!(CAIDA!==3&&v.includes('caida_1b')));   /* esa frase dice «tres casillas» */if(!ops.length)return false;
   if(nb){const con=ops.filter(v=>v.includes('N'));if(con.length&&Math.random()<.6)ops=con}
   const v=ops[Math.floor(Math.random()*ops.length)];
   const bufs=v.map(k=>k==='N'?nb:NARR['loc_'+k]);if(bufs.some(b=>!b))return false;
@@ -525,7 +561,7 @@ function simularRivales(){
     if(Math.random()<r.ganas){moverRival(r);if(Math.random()<.25)moverRival(r)}
   });
 }
-const META_VIDEO={video:'esc_meta.mp4',sonido:true};
+const META_VIDEO={id:'meta',video:'esc_meta.mp4',sonido:true};
 /* 1) «¡Ahí viene… cruza la meta!», 2) vídeo de la meta, 3) celebración y despedida */
 function ganar(r){
   callarLocutor();ganador=r;state='llegada';stT=0;if(r.player){P.pose='gallop';P.wx=Math.min(P.wx,META*UNIT+60)}
@@ -704,7 +740,7 @@ function updateEspecial(dt){
   if(e.t==='regalo'){
     /* 1) el locutor canta la casilla, 2) vídeo con el jingle, 3) el premio en pantalla */
     if(!e.vid){
-      if(stT>.3&&!e.loc){e.loc=true;if(e.mitad){jaleo(.16,3);confeti();setMsg('¡PREMIO DE LA MITAD!','#e2b33c',2.4,70)}else{decirCon(TROZOS.antes.regalo,yo())||locutor('regalo');setMsg('¡REGALO!','#e2b33c',1.6,74)}}
+      if(stT>.3&&!e.loc){e.loc=true;if(e.mitad){jaleo(.16,3);confeti();setMsg('¡PREMIO DE LA MITAD!','#e2b33c',2.4,70)}else{decirAntes('regalo',yo())||locutor('regalo');setMsg('¡REGALO!','#e2b33c',1.6,74)}}
       if((stT>(e.mitad?2.4:.8)&&!hablando())||stT>9){e.vid=true;e.ini=stT;callarLocutor();abrirVideo(REGALO);volPublico(0)}
       return;
     }
@@ -725,9 +761,10 @@ function updateEspecial(dt){
 }
 /* ---------- escenas de villanos y héroes ---------- */
 const vid=document.getElementById('vidEscena');let vidRoto=false;
-vid.addEventListener('error',()=>{vidRoto=true});
+let vidOrig=null;
+vid.addEventListener('error',()=>{if(vidOrig){const o=vidOrig;vidOrig=null;vid.setAttribute('src',o);vid.play().catch(()=>{});return}vidRoto=true});
 function abrirVideo(S){
-  vidRoto=false;if(vid.getAttribute('src')!==S.video)vid.setAttribute('src',S.video);
+  const f=videoDe(S);vidRoto=false;vidOrig=f===S.video?null:S.video;if(vid.getAttribute('src')!==f)vid.setAttribute('src',f);
   vid.volume=1;vid.muted=!S.sonido||silencio;vid.hidden=false;try{vid.currentTime=0}catch(_){}
   const pr=vid.play();if(pr&&pr.catch)pr.catch(e=>{if(e&&e.name==='NotAllowedError'){vid.muted=true;vid.play().catch(()=>{vidRoto=true})}});   /* sin permiso de sonido: se ve en silencio */
 }
@@ -751,7 +788,7 @@ function updateVillano(dt){
   const menos='¡'+e.vil.n+(e.vil.n===1?' CASILLA':' CASILLAS')+' ATRÁS!';
   if(e.fase==='escena'){
     if(!e.on){
-      if(!e.aviso){e.aviso=true;const a=TROZOS.antes[e.trampa==='elias_pierde'?'grada':e.trampa];if(e.i===0&&a&&t<5)decirCon(a,yo())}
+      if(!e.aviso){e.aviso=true;const a=e.trampa==='elias_pierde'?'grada':e.trampa;if(e.i===0&&TROZOS.antes[a]&&t<5)decirAntes(a,yo())}
       if(S.video&&hablando()&&t<12)return;   /* que el locutor acabe su frase antes del vídeo */
       e.on=true;e.ini=t;
       if(S.video){callarLocutor();abrirVideo(S);volPublico(0)}
@@ -794,9 +831,8 @@ function probarEscena(id){
 /* ---------- SPEAKER CONTINUO ----------
    Con el juego en reposo pone los bloques por orden; entre bloque y bloque se ve el circuito con el murmullo de la grada.
    En Pedidos-Lojo, activo, primero y pausa (segundos) salen del ADMIN. */
-const SPEAKER={activo:true,primero:8,pausa:60,bloques:[
-  ['spk_1.mp4','Bienvenida'],['spk_2.mp4','Cómo se participa'],['spk_3.mp4','El dado'],['spk_4.mp4','Los setos'],['spk_5.mp4','Remontar'],
-  ['spk_6.mp4','Los villanos'],['spk_7.mp4','Los héroes'],['spk_8.mp4','Los regalos'],['spk_9.mp4','Emoción'],['spk_10.mp4','Haz tu pedido']]};
+const SPEAKER={activo:true,primero:8,pausa:60,bloques:BLOQUES_ORIG};
+const srcBloque=i=>{const b=SPEAKER.bloques[i];return b[2]&&LOCAL[b[2]]||b[0]};
 const vs=document.getElementById('vidSpeaker'),avisoS=document.getElementById('avisoSpeaker');
 let spkOn=false,spkT=0,spkEspera=SPEAKER.primero,spkN=0;
 try{spkN=(+localStorage.getItem('gnl_bloque')||0)%SPEAKER.bloques.length}catch(_){}
@@ -828,11 +864,12 @@ function cantarClasificacion(){
   seq.forEach(q=>{if(q.txt)car.push({a:t-.1,z:t+q.b.duration+.9,txt:q.txt});t+=q.b.duration+.06});
   decir(seq.map(q=>q.b),true);cartel=car;jaleo(.07,vozFin-AC.currentTime);return true;
 }
-function recordar(){const ks=Object.keys(TROZOS.recuerdo).filter(k=>visto[k]);if(!ks.length)return;const b=trozo(TROZOS.recuerdo[ks[Math.floor(Math.random()*ks.length)]]);if(b)decir([b],true)}
+function recordar(){const pr=propios('frase','reposo').filter(m=>NARR['loc_@'+m.id]&&m.con_nombre==='no');if(pr.length&&Math.random()<.6){decir([NARR['loc_@'+alAzar(pr).id]],true);return}
+  const ks=Object.keys(TROZOS.recuerdo).filter(k=>visto[k]);if(!ks.length)return;const b=trozo(TROZOS.recuerdo[ks[Math.floor(Math.random()*ks.length)]]);if(b)decir([b],true)}
 const enReposo=()=>state==='idle'||state==='empty';
 function ponerBloque(i){
   if(!enReposo()||silencio)return false;
-  callarLocutor();iniciarAudio();spkN=i;spkOn=true;const f=SPEAKER.bloques[i][0];
+  callarLocutor();iniciarAudio();spkN=i;spkOn=true;const f=srcBloque(i);
   if(vs.getAttribute('src')!==f||vs.error)vs.setAttribute('src',f);
   try{vs.currentTime=0}catch(_){}
   avisoS.classList.remove('arriba');vs.muted=false;vs.hidden=false;avisoS.textContent=state==='idle'?'Pulsa el BOTÓN ROJO para tirar':'Haz tu pedido por la app y corre';avisoS.hidden=false;volPublico(0);
@@ -860,7 +897,7 @@ function updateSpeaker(dt){
   spkT+=dt;
   if(spkPend&&spkT>1){spkPend=false;if(cantarClasificacion())return}
   if(!spkRec&&spkEspera>=40&&spkT>spkEspera/2){spkRec=true;recordar()}
-  if(spkT>spkEspera-6){const f=SPEAKER.bloques[spkN][0];if(vs.getAttribute('src')!==f)vs.setAttribute('src',f)}   /* se va cargando antes */
+  if(spkT>spkEspera-6){const f=srcBloque(spkN);if(vs.getAttribute('src')!==f)vs.setAttribute('src',f)}   /* se va cargando antes */
   if(spkT>=spkEspera)ponerBloque(spkN);
 }
 function camX(){return Math.max(-260,P.wx-HX)}
@@ -1317,8 +1354,9 @@ for(const id in ESCENAS){const S=ESCENAS[id],b=document.createElement('button'),
   b.addEventListener('click',()=>{if(probarEscena(id)){cv.scrollIntoView({block:'nearest'});b.blur();cv.focus({preventScroll:true})}});
   document.getElementById(S.heroe?'escH':'escV').appendChild(b)}
 document.querySelector('[data-escena=regalo]').addEventListener('click',e=>{if(probarEscena('regalo')){cv.scrollIntoView({block:'nearest'});e.currentTarget.blur();cv.focus({preventScroll:true})}});
-SPEAKER.bloques.forEach(([f,t],i)=>{const b=document.createElement('button');b.type='button';b.className='sec';b.dataset.bloque=i;b.style.cssText='text-align:left;font-size:15px;padding:7px 10px';b.textContent='▶ '+(i+1)+'. '+t;
-  b.addEventListener('click',()=>{started=true;iniciarAudio();if(spkOn)finBloque(false);if(ponerBloque(i))cv.scrollIntoView({block:'nearest'});b.blur();cv.focus({preventScroll:true})});document.getElementById('listaBloques').appendChild(b)});
+function pintarBloques(){const caja=document.getElementById('listaBloques');caja.innerHTML='';SPEAKER.bloques.forEach(([f,t],i)=>{const b=document.createElement('button');b.type='button';b.className='sec';b.dataset.bloque=i;b.style.cssText='text-align:left;font-size:15px;padding:7px 10px';b.textContent='▶ '+(i+1)+'. '+t;
+  b.addEventListener('click',()=>{started=true;iniciarAudio();if(spkOn)finBloque(false);if(ponerBloque(i))cv.scrollIntoView({block:'nearest'});b.blur();cv.focus({preventScroll:true})});caja.appendChild(b)})}
+pintarBloques();
 const probarVoz=f=>e=>{if(!enReposo())return;started=true;iniciarAudio();cv.scrollIntoView({block:'nearest'});e.currentTarget.blur();cv.focus({preventScroll:true});
   let n=0;const go=()=>{if(NARR.sp_2&&NARR.sp_5&&NARR.nom_macarena)f();else if(n++<60)setTimeout(go,150)};go()};
 document.getElementById('btnClas').addEventListener('click',probarVoz(()=>{spkT=0;cantarClasificacion()}));
@@ -1340,7 +1378,7 @@ document.getElementById('selJugador').addEventListener('change',e=>{
 document.getElementById('btnReinicio').addEventListener('click',e=>{reset();e.currentTarget.blur();cv.focus()});
 
 const guardada=(()=>{if(TV)return null;try{return JSON.parse(localStorage.getItem('lojo-hipodromo-prueba')||'null')}catch(_){return null}})();
-if(guardada)ponerConfig(guardada);
+if(guardada){ponerConfig(guardada);ponerMedios(guardada.medios)}
 reset();
 if(TV){
   started=true;iniciarAudio();
@@ -1349,6 +1387,7 @@ if(TV){
   addEventListener('message',e=>{
     if(e.origin!==location.origin||!e.data)return;const m=e.data;
     if(m.tipo==='hip-datos')aplicarDatos(m.datos);
+    else if(m.tipo==='hip-medios')ponerMedios(m.medios);
     else if(m.tipo==='hip-cliente'){if(m.cliente||actual||ganador)ponerCliente(m.cliente,m.pendientes)}
     else if(m.tipo==='hip-tirada')empezarTirada(m.tirada);
     else if(m.tipo==='hip-resuelta'){if(tirada&&m.tirada.id===tirada.id)resuelta=m.tirada}
