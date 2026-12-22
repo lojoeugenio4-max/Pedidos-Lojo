@@ -4,6 +4,7 @@ import Bingo from "./Bingo";
 import Sorteo from "./Sorteo";
 import LojoPoly from "./LojoPoly";
 import Carrera from "./Carrera";
+import Hipodromo from "./Hipodromo";
 import ReactivarCodigo from "./ReactivarCodigo";
 
 export default function Promociones() {
@@ -69,6 +70,14 @@ export default function Promociones() {
           />
 
           <Tarjeta
+            icono="🏇"
+            titulo="Grand National (Hipódromo)"
+            descripcion="Carrera de caballos con setos: tiradas por pedido, villanos, héroes, casillas de regalo y premio final."
+            textoBoton="Configurar el Hipódromo"
+            onClick={() => setSeccion("hipodromo")}
+          />
+
+          <Tarjeta
             icono="🔓"
             titulo="Reactivación de Códigos"
             descripcion="Busca un código de pedido y reactiva el Bingo si se bloqueó por error (1 pedido al día)."
@@ -111,6 +120,8 @@ export default function Promociones() {
       {seccion === "lojopoly" && <LojoPoly />}
 
       {seccion === "carrera" && <Carrera />}
+
+      {seccion === "hipodromo" && <Hipodromo />}
 
       {seccion === "reactivacion" && (
         <div>

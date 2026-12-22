@@ -4342,6 +4342,7 @@ export default function App() {
     clienteMesSuma = false,
     lojopolySuma = false,
     carreraSuma = false,
+    hipodromoSuma = false,
   }) {
     const bingoConseguido = pedidoCumpleBingo(participacionBingo);
     const ruletaConseguida = Boolean(participacionRuleta);
@@ -4350,9 +4351,9 @@ export default function App() {
     // Cliente del mes también necesita el QR: los puntos se suman al pasarlo.
     // LojoPoly guarda sus tiradas aparte (lojopoly_pedidos), pero también
     // necesita el QR del pedido para poder tirar en caja.
-    // La Loca Carrera también guarda sus tiradas aparte (carrera_pedidos) y
-    // se juega con el mismo QR del pedido.
-    if (!ruletaConseguida && !bingoConseguido && !sorteoConseguido && !clienteMesSuma && !lojopolySuma && !carreraSuma) return null;
+    // La Loca Carrera y el Grand National también guardan sus tiradas aparte y
+    // se juegan con el mismo QR del pedido.
+    if (!ruletaConseguida && !bingoConseguido && !sorteoConseguido && !clienteMesSuma && !lojopolySuma && !carreraSuma && !hipodromoSuma) return null;
 
     const participacionRuletaId =
       participacionRuleta?.id || participacionRuleta?.participation_id || null;
@@ -4509,6 +4510,25 @@ export default function App() {
       .filter((item) => item.articulo_id && item.cajas > 0);
 
     const { data, error } = await supabase.rpc("registrar_pedido_carrera", {
+      p_token: clienteToken,
+      p_order_id: pedidoId,
+      p_items: items,
+    });
+
+    if (error) throw error;
+    return data && typeof data === "object" ? data : null;
+  }
+
+  async function registrarPedidoParaHipodromo(itemsPedido, pedidoId) {
+    // Grand National (hipódromo): mismas reglas de tiradas que La Loca
+    // Carrera, decididas en el servidor. Solo cuentan las cajas.
+    if (!clienteToken) return null;
+
+    const items = itemsPedido
+      .map((item) => ({ articulo_id: item?.product?.id ?? null, cajas: Number(item.boxes || 0), unidades: 0 }))
+      .filter((item) => item.articulo_id && item.cajas > 0);
+
+    const { data, error } = await supabase.rpc("registrar_pedido_hipodromo", {
       p_token: clienteToken,
       p_order_id: pedidoId,
       p_items: items,
@@ -4860,6 +4880,7 @@ export default function App() {
     participacionSorteo = null,
     participacionLojopoly = null,
     participacionCarrera = null,
+    participacionHipodromo = null,
   }) {
     const esModificacion = pedidoEnviadoActivo;
     const ventana = calcularVentanaPedido(new Date());
@@ -4876,6 +4897,7 @@ export default function App() {
       participacionSorteo,
       participacionLojopoly,
       participacionCarrera,
+      participacionHipodromo,
       // Todos los pedidos del cliente llevan Cliente del mes en el QR; en
       // caja se decide si suma (mínimo de artículos y 1 por día). En el
       // mensaje solo se anuncia si este pedido va a sumar de verdad.
@@ -5222,6 +5244,15 @@ export default function App() {
     }
     const carreraSuma = Boolean(participacionCarrera?.eligible) && Number(participacionCarrera?.tiradas) > 0;
 
+    let participacionHipodromo = null;
+    try {
+      participacionHipodromo = await conLimiteDeTiempo(registrarPedidoParaHipodromo(itemsPedido, pedidoIdEstable));
+    } catch (error) {
+      // Un fallo aquí nunca bloquea el envío del pedido.
+      console.error("No se pudo registrar el pedido para el Grand National (se envía igualmente):", error);
+    }
+    const hipodromoSuma = Boolean(participacionHipodromo?.eligible) && Number(participacionHipodromo?.tiradas) > 0;
+
     let participacionJuegos = null;
     // El QR común debe crearse para cualquier pedido que consiga Ruleta o Bingo.
     // No puede depender de que el cliente esté identificado: los pedidos anónimos
@@ -5237,7 +5268,7 @@ export default function App() {
       Boolean(participacionRuleta) ||
       pedidoCumpleBingo(participacionBingo) ||
       sorteoCumpleVariedad(participacionSorteo);
-    if (otrosJuegos || clienteMesSuma || lojopolySuma || carreraSuma) {
+    if (otrosJuegos || clienteMesSuma || lojopolySuma || carreraSuma || hipodromoSuma) {
       try {
         participacionJuegos = await conLimiteDeTiempo(
           crearParticipacionJuegos({
@@ -5250,6 +5281,7 @@ export default function App() {
             clienteMesSuma,
             lojopolySuma,
             carreraSuma,
+            hipodromoSuma,
           })
         );
       } catch (error) {
@@ -5295,6 +5327,7 @@ export default function App() {
       participacionSorteo,
       participacionLojopoly,
       participacionCarrera,
+      participacionHipodromo,
     });
     if (lojopolySuma) cargarTableroLojoPoly();
   };

@@ -198,19 +198,46 @@ function combinarConCarrera(filas, filasCarrera) {
   return Array.from(porPedido.values());
 }
 
-// Pide las listas (Bingo/Ruleta, Sorteo, Cliente del mes, LojoPoly y Carrera) y las une.
+// Añade los QR con tiradas del Grand National (hipódromo) sin jugar.
+function combinarConHipodromo(filas, filasHipodromo) {
+  const porPedido = new Map(filas.map((fila) => [String(fila.order_id), fila]));
+  filasHipodromo.forEach((fila) => {
+    const clave = String(fila.order_id);
+    const restantes = Number(fila.hipodromo_remaining || 0);
+    const existente = porPedido.get(clave);
+    if (existente) {
+      existente.hipodromo_remaining = restantes;
+      ["codigo_lojo", "code", "customer_token"].forEach((campo) => {
+        if (!existente[campo] && fila[campo]) existente[campo] = fila[campo];
+      });
+    } else {
+      porPedido.set(clave, {
+        ...fila,
+        bingo_remaining: 0,
+        roulette_remaining: 0,
+        sorteo_remaining: 0,
+        tiene_bingo_o_ruleta: false,
+        hipodromo_remaining: restantes,
+      });
+    }
+  });
+  return Array.from(porPedido.values());
+}
+
+// Pide las listas (Bingo/Ruleta, Sorteo, Cliente del mes, LojoPoly, Carrera y Grand National) y las une.
 async function cargarTodasLasListas() {
   // Antes de listar, se quitan las bolas de Bingo de los clientes cuyo plazo
   // ya terminó (no se pueden jugar y dejarían el QR pendiente para siempre).
   // Migración: migracion_bingo_sin_bolas_plazo_agotado.sql.
   const limpieza = await supabase.rpc("bingo_anular_bolas_caducadas");
   if (limpieza.error) console.warn("QR pendientes: no se pudieron quitar las bolas de Bingo caducadas:", limpieza.error);
-  const [principal, sorteo, clienteMes, lojopoly, carrera] = await Promise.all([
+  const [principal, sorteo, clienteMes, lojopoly, carrera, hipodromo] = await Promise.all([
     supabase.rpc("admin_listar_qr_pendientes"),
     supabase.rpc("admin_listar_qr_pendientes_sorteo"),
     supabase.rpc("admin_listar_qr_pendientes_cliente_mes"),
     supabase.rpc("admin_listar_qr_pendientes_lojopoly"),
     supabase.rpc("admin_listar_qr_pendientes_carrera"),
+    supabase.rpc("admin_listar_qr_pendientes_hipodromo"),
   ]);
   if (principal.error) throw principal.error;
   if (clienteMes.error) console.warn("QR pendientes: no se pudo cargar Cliente del mes:", clienteMes.error);
@@ -223,7 +250,11 @@ async function cargarTodasLasListas() {
     ),
     lojopoly.error ? [] : lojopoly.data || []
   );
-  const filas = combinarConCarrera(filasSinCarrera, carrera.error ? [] : carrera.data || []);
+  if (hipodromo.error) console.warn("QR pendientes: no se pudo cargar el Grand National:", hipodromo.error);
+  const filas = combinarConHipodromo(
+    combinarConCarrera(filasSinCarrera, carrera.error ? [] : carrera.data || []),
+    hipodromo.error ? [] : hipodromo.data || []
+  );
   return { filas, sorteoError: sorteo.error };
 }
 
@@ -383,6 +414,12 @@ export default function QrPendientes({ onClienteSinMasQr } = {}) {
         });
         if (rpcCarreraError) throw rpcCarreraError;
       }
+      if (pedido.hipodromo_remaining > 0) {
+        const { error: rpcHipodromoError } = await supabase.rpc("admin_anular_hipodromo_pendiente", {
+          p_order_id: String(pedido.order_id),
+        });
+        if (rpcHipodromoError) throw rpcHipodromoError;
+      }
       setFilas((prev) => prev.filter((fila) => fila.order_id !== pedido.order_id));
     } catch (err) {
       setError(err?.message || "No se pudo eliminar el código.");
@@ -429,6 +466,10 @@ export default function QrPendientes({ onClienteSinMasQr } = {}) {
         p_antes: antes,
       });
       if (rpcCarreraError) console.warn("No se pudieron anular las tiradas de La Loca Carrera antiguas:", rpcCarreraError);
+      const { error: rpcHipodromoError } = await supabase.rpc("admin_anular_hipodromo_pendientes_antiguos", {
+        p_antes: antes,
+      });
+      if (rpcHipodromoError) console.warn("No se pudieron anular las tiradas del Grand National antiguas:", rpcHipodromoError);
       await cargar({ mostrarCargando: false });
       window.alert(
         `Eliminados ${data ?? 0} código(s) de Bingo/Ruleta y ${dataSorteo ?? 0} pendiente(s) de Sorteo.`
@@ -722,6 +763,7 @@ export default function QrPendientes({ onClienteSinMasQr } = {}) {
               <th style={th}>🏆 Cliente mes</th>
               <th style={th}>🎲 LojoPoly</th>
               <th style={th}>🏁 Carrera</th>
+              <th style={th}>🏇 Hipódromo</th>
               <th style={th}>QR</th>
               <th style={th}>Código QR</th>
               <th style={th}></th>
@@ -730,7 +772,7 @@ export default function QrPendientes({ onClienteSinMasQr } = {}) {
           <tbody>
             {gruposFiltrados.length === 0 && !cargando && (
               <tr>
-                <td style={td} colSpan={12}>
+                <td style={td} colSpan={13}>
                   {filas.length === 0
                     ? "No hay ningún QR pendiente de leer ahora mismo."
                     : "Ningún cliente coincide con la búsqueda."}
@@ -796,6 +838,15 @@ export default function QrPendientes({ onClienteSinMasQr } = {}) {
                     {pedido.carrera_remaining > 0 ? (
                       <span style={badgeCarrera} title="Tiradas de La Loca Carrera que hará al pasar el QR">
                         {pedido.carrera_remaining}
+                      </span>
+                    ) : (
+                      <span style={celdaVacia}>—</span>
+                    )}
+                  </td>
+                  <td style={td}>
+                    {pedido.hipodromo_remaining > 0 ? (
+                      <span style={badgeCarrera} title="Tiradas del Grand National que hará al pasar el QR">
+                        {pedido.hipodromo_remaining}
                       </span>
                     ) : (
                       <span style={celdaVacia}>—</span>

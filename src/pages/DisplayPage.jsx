@@ -14,6 +14,7 @@ import {
 import { leerVistaReposo } from "../utils/pantallaGrande";
 import CarreraClienteMes from "../components/clienteMes/CarreraClienteMes";
 import CarreraTableroTV from "../components/carrera/CarreraTableroTV";
+import HipodromoTV from "../components/hipodromo/HipodromoTV";
 import CeremoniaPodio from "../components/clienteMes/CeremoniaPodio";
 import CelebracionPuntosTV from "../components/clienteMes/CelebracionPuntosTV";
 import BromaLiderTV from "../components/clienteMes/BromaLiderTV";
@@ -69,6 +70,7 @@ function estadoDeReposo(vista = leerVistaReposo()) {
   if (vista === "sorteo") return "sorteo-reposo";
   if (vista === "clasificacion") return "clasificacion-reposo";
   if (vista === "carrera") return "carrera-reposo";
+  if (vista === "hipodromo") return "hipodromo-reposo";
   return "bingo-waiting";
 }
 
@@ -309,6 +311,9 @@ function DisplayPageContenido() {
   const [lojopoly, setLojopoly] = useState(null);
   // LA LOCA CARRERA: última tirada recibida del TPV (se reproduce en el tablero).
   const [carreraTirada, setCarreraTirada] = useState(null);
+  // GRAND NATIONAL: cliente que está jugando y última tirada recibida del TPV.
+  const [hipodromoCliente, setHipodromoCliente] = useState(null);
+  const [hipodromoTirada, setHipodromoTirada] = useState(null);
   const [sorteoGrids, setSorteoGrids] = useState([]);
   // undefined = cargando; null = no hay Sorteo configurado.
   const [sorteoReposoGrid, setSorteoReposoGrid] = useState(undefined);
@@ -670,7 +675,10 @@ function DisplayPageContenido() {
     if (event.type === "waiting" && juegoEnPantallaRef.current && !payload.inmediato) {
       temporizadorVueltaRef.current = window.setTimeout(() => {
         temporizadorVueltaRef.current = null;
-        aplicarEvento({ type: "vista-reposo", payload: { vista: "clasificacion", automatica: true } });
+        // Con el hipódromo elegido en "Pedidos recibidos" se vuelve a él (el
+        // speaker sigue narrando la carrera); si no, a Cliente del mes.
+        const vista = leerVistaReposo() === "hipodromo" ? "hipodromo" : "clasificacion";
+        aplicarEvento({ type: "vista-reposo", payload: { vista, automatica: true } });
       }, VUELTA_A_CLIENTE_MES_MS);
       return;
     }
@@ -828,6 +836,21 @@ function DisplayPageContenido() {
       if (event.type === "carrera") setCarreraTirada(null);
       const reciente = Date.now() - (Number(event.createdAt) || 0) < 15000;
       if (event.type === "carrera-tirada" && reciente && payload.tirada?.token) setCarreraTirada(payload.tirada);
+      return;
+    }
+
+    // GRAND NATIONAL (hipódromo): "hipodromo" = un cliente va a jugar;
+    // "hipodromo-tirada" = el dado que ha sacado. El resto de la tirada
+    // (botón rojo, salto, fin) va por utils/hipodromoCanal.js.
+    if (event.type === "hipodromo" || event.type === "hipodromo-tirada") {
+      const reciente = Date.now() - (Number(event.createdAt) || 0) < 15000;
+      setEstado("hipodromo");
+      if (event.type === "hipodromo") {
+        setHipodromoTirada(null);
+        setHipodromoCliente(payload.cliente || null);
+      } else if (reciente && payload.tirada?.token) {
+        setHipodromoTirada(payload.tirada);
+      }
       return;
     }
 
@@ -1004,6 +1027,13 @@ function DisplayPageContenido() {
   // de uno a otro.
   if (estado === "carrera-reposo" || estado === "carrera") {
     return <CarreraTableroTV tirada={estado === "carrera" ? carreraTirada : null} />;
+  }
+
+  // GRAND NATIONAL: circuito con el speaker (reposo) o el cliente jugando. Es
+  // el mismo componente, así no se recarga al pasar de uno a otro.
+  if (estado === "hipodromo-reposo" || estado === "hipodromo") {
+    const jugando = estado === "hipodromo";
+    return <HipodromoTV cliente={jugando ? hipodromoCliente : null} tirada={jugando ? hipodromoTirada : null} />;
   }
 
   if (estado === "sorteo-reposo") {

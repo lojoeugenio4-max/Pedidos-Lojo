@@ -807,6 +807,13 @@ export default function PedidosExportar() {
         </button>
         <button
           type="button"
+          style={botonPantallaGrande(vistaTV === "hipodromo", "#0d3324")}
+          onClick={(evento) => manejarAbrirPantallaGrande(evento, "hipodromo")}
+        >
+          🏇 Hipódromo
+        </button>
+        <button
+          type="button"
           style={botonPantallaGrande(false, "#b45309")}
           onClick={(evento) => {
             manejarAbrirPantallaGrande(evento, "clasificacion");

@@ -99,6 +99,23 @@ async function cargarPremiosCarrera() {
   return respuestas.flatMap((r) => r.data || []);
 }
 
+// GRAND NATIONAL (hipódromo): mismos campos que los de la Carrera. Los
+// regalos que se cobran solos (tirada extra, avanzar casillas) no salen.
+async function cargarPremiosHipodromo() {
+  const { data: ediciones, error } = await supabase
+    .from("hipodromo_ediciones")
+    .select("id")
+    .order("created_at", { ascending: false })
+    .limit(EDICIONES_CARRERA_REGALOS);
+  if (error) throw error;
+  const respuestas = await Promise.all(
+    (ediciones || []).map((e) => supabase.rpc("admin_listar_premios_hipodromo", { p_edicion: e.id }))
+  );
+  const fallo = respuestas.find((r) => r.error);
+  if (fallo) throw fallo.error;
+  return respuestas.flatMap((r) => r.data || []).filter((p) => p.clase === "premio");
+}
+
 const tokenPremioCarrera = (p) => String(p.cliente_token || p.customer_token || p.token || "");
 
 // ¿Es de este cliente? Por token y, si la lista de la Carrera no trae el
@@ -133,6 +150,11 @@ async function contarRegalosPendientesCliente(token, nombre = "") {
     total += (await cargarPremiosCarrera()).filter((p) => !p.entregado && premioCarreraEsDe(p, token, nombre)).length;
   } catch (err) {
     console.warn("No se pudieron contar los regalos de La Loca Carrera:", err);
+  }
+  try {
+    total += (await cargarPremiosHipodromo()).filter((p) => !p.entregado && String(p.cliente_token || "") === token).length;
+  } catch (err) {
+    console.warn("No se pudieron contar los regalos del Grand National:", err);
   }
   return total;
 }
@@ -220,7 +242,21 @@ export function useRegalos({ avisarConSonido = false } = {}) {
   const [clientesBingo, setClientesBingo] = useState(() => new Map());
   const [carrera, setCarrera] = useState([]);
   const [carreraDisponible, setCarreraDisponible] = useState(true);
+  const [hipodromo, setHipodromo] = useState([]);
+  const [hipodromoDisponible, setHipodromoDisponible] = useState(false);
   const montado = useRef(true);
+
+  const cargarHipodromo = useCallback(async () => {
+    try {
+      const data = await cargarPremiosHipodromo();
+      if (!montado.current) return;
+      setHipodromo(data);
+      setHipodromoDisponible(true);
+    } catch (err) {
+      console.warn("Regalos del Grand National no disponibles:", err);
+      if (montado.current) setHipodromoDisponible(false);
+    }
+  }, []);
 
   const cargarCarrera = useCallback(async () => {
     try {
@@ -252,15 +288,17 @@ export function useRegalos({ avisarConSonido = false } = {}) {
     montado.current = true;
     cargarLojopoly();
     cargarCarrera();
+    cargarHipodromo();
     const intervalo = setInterval(() => {
       cargarLojopoly();
       cargarCarrera();
+      cargarHipodromo();
     }, REFRESCO_RESPALDO_MS);
     return () => {
       montado.current = false;
       clearInterval(intervalo);
     };
-  }, [cargarLojopoly, cargarCarrera]);
+  }, [cargarLojopoly, cargarCarrera, cargarHipodromo]);
 
   // Cuando en caja se gana un premio (de Bingo o de LojoPoly) llega el aviso
   // por el canal de premios: se recarga también LojoPoly.
@@ -269,9 +307,10 @@ export function useRegalos({ avisarConSonido = false } = {}) {
     const t = setTimeout(() => {
       cargarLojopoly();
       cargarCarrera();
+      cargarHipodromo();
     }, 900);
     return () => clearTimeout(t);
-  }, [bingo.ultimoAviso, cargarLojopoly, cargarCarrera]);
+  }, [bingo.ultimoAviso, cargarLojopoly, cargarCarrera, cargarHipodromo]);
 
   // Artículo guardado de cada regalo de Bingo. Si alguno aún no lo tiene,
   // se le guarda ahora el de la promoción actual.
@@ -484,6 +523,29 @@ export function useRegalos({ avisarConSonido = false } = {}) {
         original: p,
       });
     });
+    hipodromo.forEach((p) => {
+      const ficha = buscarFicha(p.cliente_token, p.cliente_id, p.cliente_nombre);
+      lista.push({
+        id: `hipodromo:${p.id}`,
+        origen: "hipodromo",
+        clave: String(p.id),
+        juego: "Grand National",
+        clienteNombre: p.cliente_nombre || ficha?.nombre || "",
+        clienteToken: p.cliente_token || ficha?.token || "",
+        codigoLojo: p.cliente_codigo_lojo || ficha?.codigo_lojo || "",
+        etiqueta: p.tipo === "final" ? "🏆 META (PREMIO FINAL)" : p.tipo === "mitad" ? "🚩 MITAD (2ª vuelta)" : `🎁 CASILLA ${p.casilla ?? ""}`.trim(),
+        detalle: "",
+        regalo: p.texto || p.articulo_nombre || "Premio sorpresa",
+        articulo: p.articulo_id ? { id: p.articulo_id, codigo: p.articulo_codigo || "", nombre: p.articulo_nombre || "" } : null,
+        cantidad: Number(p.cantidad ?? 1),
+        formato: p.formato || "unidades",
+        ganadoEn: p.created_at,
+        entregadoEn: p.entregado ? p.entregado_at || p.created_at : null,
+        estado: p.entregado ? "entregado" : "pendiente",
+        editable: true,
+        original: p,
+      });
+    });
     lista.forEach((r) => {
       if (r.articulo) r.articulo = { ...r.articulo, codigoLojo: codigosArticulos.get(String(r.articulo.id)) || "" };
     });
@@ -493,18 +555,30 @@ export function useRegalos({ avisarConSonido = false } = {}) {
       return new Date(b.ganadoEn || 0) - new Date(a.ganadoEn || 0);
     });
     return lista;
-  }, [bingo.regalos, bingo.entregasDisponibles, lojopoly, carrera, clientesBingo, guardados, fichasClientes, codigosArticulos]);
+  }, [bingo.regalos, bingo.entregasDisponibles, lojopoly, carrera, hipodromo, clientesBingo, guardados, fichasClientes, codigosArticulos]);
 
   const pendientes = useMemo(() => regalos.filter((r) => r.estado === "pendiente" && r.editable), [regalos]);
 
   const cargar = useCallback(async () => {
-    await Promise.all([bingo.cargar(), cargarLojopoly(), cargarCarrera()]);
-  }, [bingo, cargarLojopoly, cargarCarrera]);
+    await Promise.all([bingo.cargar(), cargarLojopoly(), cargarCarrera(), cargarHipodromo()]);
+  }, [bingo, cargarLojopoly, cargarCarrera, cargarHipodromo]);
 
   const marcarEntregado = useCallback(
     async (regalo, entregado) => {
       if (regalo.origen === "bingo") {
         await bingo.marcarEntregado(regalo.original, entregado);
+        return;
+      }
+      if (regalo.origen === "hipodromo") {
+        const { error } = await supabase.rpc("admin_marcar_premio_hipodromo", {
+          p_id: regalo.original.id,
+          p_entregado: entregado,
+        });
+        if (error) throw error;
+        const ahora = new Date().toISOString();
+        setHipodromo((prev) =>
+          prev.map((p) => (String(p.id) === regalo.clave ? { ...p, entregado, entregado_at: entregado ? ahora : null } : p))
+        );
         return;
       }
       if (regalo.origen === "carrera") {
@@ -542,7 +616,7 @@ export function useRegalos({ avisarConSonido = false } = {}) {
     regalos,
     pendientes,
     // Compatibilidad con el aviso parpadeante de "Pedidos recibidos"
-    entregasDisponibles: bingo.entregasDisponibles || lojopolyDisponible || carreraDisponible,
+    entregasDisponibles: bingo.entregasDisponibles || lojopolyDisponible || carreraDisponible || hipodromoDisponible,
     bingoDisponible: bingo.entregasDisponibles,
     lojopolyDisponible,
     carreraDisponible,
@@ -651,8 +725,8 @@ export function RegalosVista({ datos, modoAlmacen = false, conValoracion = false
         <div>
           <h2 style={titulo}>🎁 Regalos</h2>
           <p style={subtitulo}>
-            Regalos que han ganado los clientes en el Bingo, en LojoPoly y en La Loca Carrera. Marca la casilla cuando se lo
-            hayas dado.
+            Regalos que han ganado los clientes en el Bingo, en LojoPoly, en La Loca Carrera y en el Grand National. Marca la
+            casilla cuando se lo hayas dado.
           </p>
         </div>
         <div style={acciones}>
@@ -668,6 +742,7 @@ export function RegalosVista({ datos, modoAlmacen = false, conValoracion = false
             <option value="bingo">🎱 Bingo</option>
             <option value="lojopoly">🎲 LojoPoly</option>
             <option value="carrera">🏁 Loca Carrera</option>
+            <option value="hipodromo">🏇 Grand National</option>
           </select>
           <button type="button" onClick={cargar} disabled={cargando} style={botonOscuro}>
             {cargando ? "Actualizando…" : "🔄 Actualizar"}
@@ -792,8 +867,8 @@ export function RegalosVista({ datos, modoAlmacen = false, conValoracion = false
                           </div>
                         </td>
                         <td style={td}>
-                          <span style={badge(r.origen === "bingo" ? "azul" : r.origen === "carrera" ? "dorado" : "verde")}>
-                            {r.origen === "bingo" ? "🎱 Bingo" : r.origen === "carrera" ? "🏁 Loca Carrera" : "🎲 LojoPoly"}
+                          <span style={badge(r.origen === "bingo" ? "azul" : r.origen === "carrera" || r.origen === "hipodromo" ? "dorado" : "verde")}>
+                            {r.origen === "bingo" ? "🎱 Bingo" : r.origen === "carrera" ? "🏁 Loca Carrera" : r.origen === "hipodromo" ? "🏇 Grand National" : "🎲 LojoPoly"}
                           </span>
                         </td>
                         <td style={td}>

@@ -53,6 +53,7 @@ function construirBloqueParticipacion({
   participacionSorteo,
   participacionLojopoly = null,
   participacionCarrera = null,
+  participacionHipodromo = null,
   premio,
   clienteMesPuntos = 0,
   clienteMesActivo = false,
@@ -80,6 +81,17 @@ function construirBloqueParticipacion({
       ? carreraMinimo - carreraVariedad
       : 0;
   const carreraLimiteDia = !carreraConseguida && !carreraYa12h && Boolean(participacionCarrera?.limite_dia_alcanzado);
+
+  // Grand National (hipódromo): resultado de registrar_pedido_hipodromo, con
+  // las mismas reglas y avisos que La Loca Carrera.
+  const tiradasHipodromo = Math.max(0, Number(participacionHipodromo?.tiradas ?? 0));
+  const hipodromoConseguido = Boolean(participacionHipodromo?.eligible) && tiradasHipodromo > 0;
+  const hipodromoYa12h = !hipodromoConseguido && Boolean(participacionHipodromo?.bloqueado_12h);
+  const hipodromoLimiteDia = !hipodromoConseguido && !hipodromoYa12h && Boolean(participacionHipodromo?.limite_dia_alcanzado);
+  const hipodromoFaltan =
+    participacionHipodromo && !participacionHipodromo.motivo && !hipodromoConseguido && !hipodromoYa12h && !hipodromoLimiteDia
+      ? Math.max(0, Number(participacionHipodromo.variedad_minima ?? 0) - Number(participacionHipodromo.articulos_distintos ?? 0))
+      : 0;
 
   const participacionJuegosNormalizada = normalizarRespuestaJuego(participacionJuegos);
   const participacionBingoNormalizada = normalizarRespuestaJuego(participacionBingo);
@@ -141,7 +153,7 @@ function construirBloqueParticipacion({
   // verdad hay algo que jugar/revelar.
   const clienteMesSuma = Boolean(clienteMesActivo) || Number(clienteMesPuntos) > 0;
   const hayAlgoJugable =
-    numeroTiradas > 0 || bingoConseguido || sorteoConseguido || lojopolyConseguido || carreraConseguida || clienteMesSuma;
+    numeroTiradas > 0 || bingoConseguido || sorteoConseguido || lojopolyConseguido || carreraConseguida || hipodromoConseguido || clienteMesSuma;
 
   if (codigoJuegos && hayAlgoJugable) {
     const urlQr = construirUrlQr(codigoJuegos);
@@ -163,6 +175,7 @@ function construirBloqueParticipacion({
       sorteoConseguido && "SORTEO",
       lojopolyConseguido && "LOJOPOLY",
       carreraConseguida && "LA LOCA CARRERA DE LOJO",
+      hipodromoConseguido && "EL GRAND NATIONAL DE LOJO",
     ].filter(Boolean);
     const listaJuegos =
       juegosConseguidos.length > 1
@@ -202,6 +215,17 @@ function construirBloqueParticipacion({
       }
     }
 
+    if (hipodromoConseguido) {
+      bannerLineas.push(
+        `🏇 Grand National: al pasar el QR tienes *${tiradasHipodromo} ${tiradasHipodromo === 1 ? "tirada" : "tiradas"}* para tu caballo`
+      );
+      const mensajeHipodromo = String(participacionHipodromo?.mensaje || "").trim();
+      if (mensajeHipodromo) bannerLineas.push(mensajeHipodromo);
+      if (Number(participacionHipodromo?.comodin_tiradas) > 0) {
+        bannerLineas.push("🃏 ¡Incluye 1 tirada extra de comodín por los artículos que has comprado!");
+      }
+    }
+
     if (clienteMesSuma) {
       // Sin decir cuántos: los puntos se descubren al jugar en la TV grande.
       bannerLineas.push("🏆 Cliente del mes: al pasar el QR sumarás puntos. ¡Descubre cuántos en la TV de Cash Lojo!");
@@ -216,6 +240,16 @@ function construirBloqueParticipacion({
     } else if (carreraFaltan > 0) {
       bannerLineas.push(
         `🏁 La Loca Carrera: con *${carreraFaltan} ${carreraFaltan === 1 ? "artículo distinto" : "artículos distintos"} más* (en cajas) habrías conseguido 1 tirada.`
+      );
+    }
+
+    if (hipodromoYa12h) {
+      bannerLineas.push("🏇 Grand National: tiradas ya conseguidas con otro pedido hace menos de 12 horas.");
+    } else if (hipodromoLimiteDia) {
+      bannerLineas.push("🏇 Grand National: hoy ya has conseguido el máximo de tiradas.");
+    } else if (hipodromoFaltan > 0) {
+      bannerLineas.push(
+        `🏇 Grand National: con *${hipodromoFaltan} ${hipodromoFaltan === 1 ? "artículo distinto" : "artículos distintos"} más* (en cajas) habrías conseguido 1 tirada.`
       );
     }
 
@@ -283,6 +317,7 @@ export function construirTextoPedidoWhatsApp({
   participacionSorteo = null,
   participacionLojopoly = null,
   participacionCarrera = null,
+  participacionHipodromo = null,
   clienteMesPuntos = 0,
   clienteMesActivo = false,
   clienteMesYaHoy = false,
@@ -302,6 +337,7 @@ export function construirTextoPedidoWhatsApp({
       participacionSorteo,
       participacionLojopoly,
       participacionCarrera,
+      participacionHipodromo,
       premio,
       clienteMesPuntos,
       clienteMesActivo,

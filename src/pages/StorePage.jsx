@@ -8,6 +8,7 @@ import { notificarQrLeido } from "../utils/qrPendientesEvento";
 import { notificarPremioBingo } from "../utils/premiosBingoEvento";
 import { abrirPantallaGrande, tvYaAbierta } from "../utils/pantallaGrande";
 import { escucharFinTiradaCarrera } from "../utils/carreraCanal";
+import HipodromoTPV from "../components/hipodromo/HipodromoTPV";
 import PedidosExportar from "../admin/PedidosExportar";
 import { prepararVueltaTrasJugar } from "../admin/QrPendientes";
 import { prepararRegalosTrasJugar, guardarArticulosRegalosBingo } from "../admin/Regalos";
@@ -564,7 +565,7 @@ export default function StorePage() {
       }
 
       setMensaje(`Bola ${message.ball_number} registrada correctamente.`);
-      setEstado((entitlement?.roulette_available || entitlement?.sorteo_available || entitlement?.lojopoly_available || entitlement?.carrera_available) ? "game-choice" : "bingo-result");
+      setEstado((entitlement?.roulette_available || entitlement?.sorteo_available || entitlement?.lojopoly_available || entitlement?.carrera_available || entitlement?.hipodromo_available) ? "game-choice" : "bingo-result");
     }
 
     let channel;
@@ -584,12 +585,12 @@ export default function StorePage() {
       channel?.close?.();
       window.removeEventListener("storage", handleStorage);
     };
-  }, [codigo, entitlement?.code, entitlement?.roulette_available, entitlement?.sorteo_available, entitlement?.lojopoly_available, entitlement?.carrera_available]);
+  }, [codigo, entitlement?.code, entitlement?.roulette_available, entitlement?.sorteo_available, entitlement?.lojopoly_available, entitlement?.carrera_available, entitlement?.hipodromo_available]);
 
   // Si a este QR solo le queda LojoPoly, se abre solo y empiezan las tiradas.
   useEffect(() => {
     if (estado !== "lojopoly-ready" || !entitlement?.lojopoly_available) return;
-    const otros = entitlement.bingo_available || entitlement.roulette_available || entitlement.sorteo_available || entitlement.carrera_available;
+    const otros = entitlement.bingo_available || entitlement.roulette_available || entitlement.sorteo_available || entitlement.carrera_available || entitlement.hipodromo_available;
     if (!otros) abrirLojoPoly();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [estado, entitlement?.code]);
@@ -597,8 +598,17 @@ export default function StorePage() {
   // Si a este QR solo le queda La Loca Carrera, se abre sola y empiezan las tiradas.
   useEffect(() => {
     if (estado !== "carrera-ready" || !entitlement?.carrera_available) return;
-    const otros = entitlement.bingo_available || entitlement.roulette_available || entitlement.sorteo_available || entitlement.lojopoly_available;
+    const otros = entitlement.bingo_available || entitlement.roulette_available || entitlement.sorteo_available || entitlement.lojopoly_available || entitlement.hipodromo_available;
     if (!otros) abrirCarrera();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [estado, entitlement?.code]);
+
+  // Si a este QR solo le queda el Grand National, se abre solo.
+  useEffect(() => {
+    if (estado !== "hipodromo-ready" || !entitlement?.hipodromo_available) return;
+    const otros =
+      entitlement.bingo_available || entitlement.roulette_available || entitlement.sorteo_available || entitlement.lojopoly_available || entitlement.carrera_available;
+    if (!otros) setEstado("hipodromo");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [estado, entitlement?.code]);
 
@@ -759,24 +769,41 @@ export default function StorePage() {
       };
     }
 
-    // QR al que solo le quedan tiradas de LojoPoly o de La Loca Carrera
+    // El Grand National (hipódromo), igual: en su propia tabla (hipodromo_pedidos).
+    const estadoHipodromo = await consultarHipodromo(code);
+    if (!unifiedError && unified?.ok && estadoHipodromo) {
+      unified = { ...unified, hipodromo_available: true, hipodromo: estadoHipodromo };
+    }
+
+    // QR al que solo le quedan tiradas de LojoPoly, Loca Carrera o Grand National
     // (validate_game_qr lo da por usado porque no los conoce): se abre igualmente.
-    if ((estadoLojoPoly || estadoCarrera) && !(!unifiedError && unified?.ok)) {
-      const base = estadoLojoPoly || estadoCarrera;
+    if ((estadoLojoPoly || estadoCarrera || estadoHipodromo) && !(!unifiedError && unified?.ok)) {
+      const base = estadoLojoPoly || estadoCarrera || estadoHipodromo;
       const soloTablero = {
         ok: true,
         code,
         order_id: base.order_id,
         customer_name: base.cliente_nombre,
+        customer_token: estadoHipodromo?.cliente_token,
         lojopoly_available: Boolean(estadoLojoPoly),
         lojopoly_pendientes: estadoLojoPoly?.pendientes ?? 0,
         carrera_available: Boolean(estadoCarrera),
         carrera_pendientes: estadoCarrera?.pendientes ?? 0,
+        hipodromo_available: Boolean(estadoHipodromo),
+        hipodromo: estadoHipodromo,
       };
       setCodigo(code);
       setEntitlement(soloTablero);
       notificarQrLeido({ orderId: base.order_id, code });
-      setEstado(estadoLojoPoly && estadoCarrera ? "game-choice" : estadoLojoPoly ? "lojopoly-ready" : "carrera-ready");
+      setEstado(
+        [estadoLojoPoly, estadoCarrera, estadoHipodromo].filter(Boolean).length > 1
+          ? "game-choice"
+          : estadoLojoPoly
+            ? "lojopoly-ready"
+            : estadoCarrera
+              ? "carrera-ready"
+              : "hipodromo-ready"
+      );
       return;
     }
 
@@ -872,6 +899,7 @@ export default function StorePage() {
         unified.sorteo_available,
         unified.lojopoly_available,
         unified.carrera_available,
+        unified.hipodromo_available,
       ].filter(Boolean).length;
 
       // Pedido que solo traía Cliente del mes: no hay nada más que jugar.
@@ -898,7 +926,9 @@ export default function StorePage() {
                 ? "lojopoly-ready"
                 : unified.carrera_available
                   ? "carrera-ready"
-                  : "ready",
+                  : unified.hipodromo_available
+                    ? "hipodromo-ready"
+                    : "ready",
         resultadoClienteMes
       );
       return;
@@ -1270,7 +1300,7 @@ export default function StorePage() {
       // Si queda Ruleta o Sorteo por jugar, se ofrece "ELEGIR SIGUIENTE
       // JUEGO" (antes solo se miraba la Ruleta y el Sorteo se perdía).
       setEstado(
-        entitlement?.roulette_available || entitlement?.sorteo_available || entitlement?.lojopoly_available || entitlement?.carrera_available
+        entitlement?.roulette_available || entitlement?.sorteo_available || entitlement?.lojopoly_available || entitlement?.carrera_available || entitlement?.hipodromo_available
           ? "bingo-result-with-roulette"
           : "bingo-result"
       );
@@ -1396,13 +1426,14 @@ export default function StorePage() {
     setPremioObjetivo(null);
     setMensaje("");
 
-    if (entitlement?.bingo_available || entitlement?.sorteo_available || entitlement?.lojopoly_available || entitlement?.carrera_available) {
+    if (entitlement?.bingo_available || entitlement?.sorteo_available || entitlement?.lojopoly_available || entitlement?.carrera_available || entitlement?.hipodromo_available) {
       const juegosDisponibles = [
         entitlement?.roulette_available,
         entitlement?.bingo_available,
         entitlement?.sorteo_available,
         entitlement?.lojopoly_available,
         entitlement?.carrera_available,
+        entitlement?.hipodromo_available,
       ].filter(Boolean).length;
 
       setEstado(
@@ -1414,7 +1445,9 @@ export default function StorePage() {
               ? "sorteo-ready"
               : entitlement?.lojopoly_available
                 ? "lojopoly-ready"
-                : "carrera-ready"
+                : entitlement?.carrera_available
+                  ? "carrera-ready"
+                  : "hipodromo-ready"
       );
       return;
     }
@@ -1590,6 +1623,29 @@ export default function StorePage() {
       console.warn("No se pudo comprobar La Loca Carrera para este QR:", err);
       return null;
     }
+  }
+
+  async function consultarHipodromo(code) {
+    try {
+      const { data, error } = await supabase.rpc("hipodromo_estado_qr", { p_code: code });
+      if (error) throw error;
+      return data?.ok && Number(data.pendientes) > 0 ? data : null;
+    } catch (err) {
+      console.warn("No se pudo comprobar el Grand National para este QR:", err);
+      return null;
+    }
+  }
+
+  // Aviso de REGALO en la pantalla de almacén: queda en 🎁 Regalos.
+  function premioHipodromo({ etiqueta, texto, clienteNombre }) {
+    notificarPremioBingo({
+      juego: "hipodromo",
+      customerToken: entitlement?.customer_token || entitlement?.hipodromo?.cliente_token || "",
+      customerName: clienteNombre || entitlement?.customer_name || "",
+      tipo: "hipodromo",
+      etiqueta,
+      premioNombre: texto,
+    });
   }
 
   function abrirCarrera() {
@@ -1865,7 +1921,8 @@ export default function StorePage() {
         entitlement.roulette_available ||
         entitlement.sorteo_available ||
         entitlement.lojopoly_available ||
-        entitlement.carrera_available
+        entitlement.carrera_available ||
+        entitlement.hipodromo_available
     );
     if (quedanJuegos) {
       reset();
@@ -2088,13 +2145,13 @@ export default function StorePage() {
         </section>
       )}
 
-      {(estado === "game-choice" || estado === "bingo-ready" || estado === "sorteo-ready" || estado === "lojopoly-ready" || estado === "carrera-ready" || estado === "bingo-result" || estado === "bingo-result-with-roulette" || estado === "sorteo-result") && entitlement && (
+      {(estado === "game-choice" || estado === "bingo-ready" || estado === "sorteo-ready" || estado === "lojopoly-ready" || estado === "carrera-ready" || estado === "hipodromo-ready" || estado === "bingo-result" || estado === "bingo-result-with-roulette" || estado === "sorteo-result") && entitlement && (
         <section style={styles.card}>
           <h2 style={styles.cardTitle}>QR válido · Pedido identificado</h2>
           <p style={styles.info}>Cliente: <strong>{entitlement.customer_name || "sin nombre"}</strong></p>
           <p style={styles.info}>Pedido: <strong>{entitlement.order_id || "sin referencia"}</strong></p>
 
-          {(estado === "game-choice" || estado === "bingo-ready" || estado === "sorteo-ready" || estado === "lojopoly-ready" || estado === "carrera-ready") && (
+          {(estado === "game-choice" || estado === "bingo-ready" || estado === "sorteo-ready" || estado === "lojopoly-ready" || estado === "carrera-ready" || estado === "hipodromo-ready") && (
             <div style={styles.gameChoiceGrid}>
               {entitlement.bingo_available && (
                 <button type="button" onClick={consumirBingo} disabled={procesandoBingo} style={styles.bingoActionButton}>
@@ -2134,6 +2191,11 @@ export default function StorePage() {
                   🏁 LOCA CARRERA ({entitlement.carrera_pendientes} {Number(entitlement.carrera_pendientes) === 1 ? "tirada" : "tiradas"})
                 </button>
               )}
+              {entitlement.hipodromo_available && (
+                <button type="button" onClick={() => setEstado("hipodromo")} style={styles.hipodromoActionButton}>
+                  🏇 GRAND NATIONAL ({entitlement.hipodromo.pendientes} {Number(entitlement.hipodromo.pendientes) === 1 ? "tirada" : "tiradas"})
+                </button>
+              )}
             </div>
           )}
 
@@ -2171,7 +2233,7 @@ export default function StorePage() {
               >
                 📺 Volver a Cliente del mes en pantalla grande
               </button>
-              {(entitlement.roulette_available || entitlement.bingo_available || entitlement.lojopoly_available || entitlement.carrera_available) ? (
+              {(entitlement.roulette_available || entitlement.bingo_available || entitlement.lojopoly_available || entitlement.carrera_available || entitlement.hipodromo_available) ? (
                 <button type="button" onClick={() => setEstado("game-choice")} style={styles.rouletteActionButton}>ELEGIR SIGUIENTE JUEGO ›</button>
               ) : (
                 <button type="button" onClick={finalizarPartida} style={styles.nextButton}>FINALIZAR ›</button>
@@ -2208,7 +2270,7 @@ export default function StorePage() {
                   ? `quedan ${entitlement.lojopoly_pendientes} ${Number(entitlement.lojopoly_pendientes) === 1 ? "tirada" : "tiradas"}`
                   : "última tirada"}
               </div>
-            ) : entitlement.roulette_available || entitlement.bingo_available || entitlement.sorteo_available || entitlement.carrera_available ? (
+            ) : entitlement.roulette_available || entitlement.bingo_available || entitlement.sorteo_available || entitlement.carrera_available || entitlement.hipodromo_available ? (
               <button type="button" onClick={() => setEstado("game-choice")} style={styles.rouletteActionButton}>ELEGIR SIGUIENTE JUEGO ›</button>
             ) : (
               <button type="button" onClick={finalizarPartida} style={styles.nextButton}>FINALIZAR ›</button>
@@ -2244,12 +2306,35 @@ export default function StorePage() {
                   ? `quedan ${entitlement.carrera_pendientes} ${Number(entitlement.carrera_pendientes) === 1 ? "tirada" : "tiradas"}`
                   : "última tirada"}
               </div>
-            ) : entitlement.roulette_available || entitlement.bingo_available || entitlement.sorteo_available || entitlement.lojopoly_available ? (
+            ) : entitlement.roulette_available || entitlement.bingo_available || entitlement.sorteo_available || entitlement.lojopoly_available || entitlement.hipodromo_available ? (
               <button type="button" onClick={() => setEstado("game-choice")} style={styles.rouletteActionButton}>ELEGIR SIGUIENTE JUEGO ›</button>
             ) : (
               <button type="button" onClick={finalizarPartida} style={styles.nextButton}>FINALIZAR ›</button>
             )}
           </div>
+        </section>
+      )}
+
+      {estado === "hipodromo" && entitlement?.hipodromo && (
+        <section style={styles.card}>
+          <h2 style={styles.cardTitle}>🏇 Grand National · {entitlement.customer_name || "Cliente"}</h2>
+          <HipodromoTPV
+            key={entitlement.code}
+            codigo={entitlement.code}
+            cliente={entitlement.hipodromo}
+            onPendientes={(quedan) =>
+              setEntitlement((actual) =>
+                actual ? { ...actual, hipodromo_available: quedan > 0, hipodromo: { ...actual.hipodromo, pendientes: quedan } } : actual
+              )
+            }
+            onPremio={premioHipodromo}
+          >
+            {entitlement.roulette_available || entitlement.bingo_available || entitlement.sorteo_available || entitlement.lojopoly_available || entitlement.carrera_available ? (
+              <button type="button" onClick={() => setEstado("game-choice")} style={styles.rouletteActionButton}>ELEGIR SIGUIENTE JUEGO ›</button>
+            ) : (
+              <button type="button" onClick={finalizarPartida} style={styles.nextButton}>FINALIZAR ›</button>
+            )}
+          </HipodromoTPV>
         </section>
       )}
 
@@ -2498,6 +2583,18 @@ const styles = {
     letterSpacing: "0.03em",
     cursor: "pointer",
     boxShadow: "0 5px 0 #1a0a24",
+  },
+  hipodromoActionButton: {
+    border: "3px solid #082419",
+    borderRadius: "16px",
+    padding: "18px 20px",
+    background: "linear-gradient(180deg, #1f7a4d, #0d3324)",
+    color: "#fff",
+    fontSize: "22px",
+    fontWeight: 900,
+    letterSpacing: "0.03em",
+    cursor: "pointer",
+    boxShadow: "0 5px 0 #082419",
   },
   carreraAuto: {
     padding: "16px 18px",
