@@ -10,6 +10,7 @@ import { abrirPantallaGrande, tvYaAbierta } from "../utils/pantallaGrande";
 import { escucharFinTiradaCarrera } from "../utils/carreraCanal";
 import HipodromoTPV from "../components/hipodromo/HipodromoTPV";
 import PedidosExportar from "../admin/PedidosExportar";
+import SirenaPedidos from "../components/SirenaPedidos";
 import { prepararVueltaTrasJugar } from "../admin/QrPendientes";
 import { prepararRegalosTrasJugar, guardarArticulosRegalosBingo } from "../admin/Regalos";
 import { duracionAnimacionPuntosClienteMes, duracionBromaLider } from "../utils/clienteMes";
@@ -1968,6 +1969,7 @@ export default function StorePage() {
 
   return (
     <main style={styles.page}>
+      <SirenaPedidos jugando={!["idle", "error", "used"].includes(estado)} />
       <style>
         {`
           @keyframes lojoBulbPulse {

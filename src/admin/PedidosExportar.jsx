@@ -14,6 +14,8 @@ import QrPendientes, {
   limpiarVolverAQrPendientes,
 } from "./QrPendientes";
 import { RegalosVista, useRegalos, leerClienteRegalos, limpiarClienteRegalos } from "./Regalos";
+import SirenaPedidos from "../components/SirenaPedidos";
+import { HORA_INICIO, activarSirena, probarSirena, sirenaActivada } from "../utils/sirenaPedidos";
 import { abrirPantallaGrande, enviarEventoDisplay, leerVistaReposo } from "../utils/pantallaGrande";
 import {
   cargarUbicacionesPorArticulo,
@@ -170,6 +172,7 @@ export default function PedidosExportar() {
   // aviso si el navegador bloquea la ventana.
   const [vistaTV, setVistaTV] = useState(leerVistaReposo);
   const [avisoTV, setAvisoTV] = useState("");
+  const [sirena, setSirena] = useState(sirenaActivada);
   const [avisoMonitorTV, setAvisoMonitorTV] = useState("");
 
   const [movimientos, setMovimientos] = useState([]);
@@ -735,6 +738,7 @@ export default function PedidosExportar() {
 
   return (
     <div style={contenedor}>
+      <SirenaPedidos />
       <style>{`
         @keyframes lojoPedidoPendienteParpadeo {
           0%, 100% { opacity: 1; transform: scale(1); }
@@ -825,6 +829,34 @@ export default function PedidosExportar() {
         </button>
         <span style={textoPantallaGrande}>
           Se queda en pantalla entre cliente y cliente. Pasando un QR, cambia sola al juego de ese cliente.
+        </span>
+      </div>
+      <div style={bloquePantallaGrande}>
+        <span style={etiquetaPantallaGrande}>🚨 Sirena de pedidos</span>
+        <button
+          type="button"
+          style={botonPantallaGrande(sirena, "#b91c1c")}
+          onClick={(evento) => {
+            evento.currentTarget.blur();
+            activarSirena(!sirena);
+            setSirena(!sirena);
+          }}
+        >
+          {sirena ? "🔔 Encendida" : "🔕 Apagada"}
+        </button>
+        <button
+          type="button"
+          style={botonPantallaGrande(false, "#b91c1c")}
+          onClick={(evento) => {
+            evento.currentTarget.blur();
+            probarSirena();
+          }}
+        >
+          Probar sirena
+        </button>
+        <span style={textoPantallaGrande}>
+          Suena por el televisor (que tiene que estar abierto) cuando entra un pedido o un cliente cambia el suyo, hasta que se pulse
+          «Apagar sirena» aquí. Solo con pedidos de hoy desde las {HORA_INICIO}:00, y nunca mientras un cliente está jugando.
         </span>
       </div>
       {avisoTV && <div style={cajaError}>{avisoTV}</div>}

@@ -14,6 +14,7 @@ import {
 import { leerVistaReposo } from "../utils/pantallaGrande";
 import CarreraClienteMes from "../components/clienteMes/CarreraClienteMes";
 import CarreraTableroTV from "../components/carrera/CarreraTableroTV";
+import { SirenaAltavozTV } from "../components/SirenaPedidos";
 import HipodromoTV from "../components/hipodromo/HipodromoTV";
 import CeremoniaPodio from "../components/clienteMes/CeremoniaPodio";
 import CelebracionPuntosTV from "../components/clienteMes/CelebracionPuntosTV";
@@ -283,15 +284,18 @@ function AvisoSonidoTV() {
 }
 
 export default function DisplayPage() {
+  // La sirena de pedidos suena por la TV (sin verse nada) y calla si hay un juego.
+  const [ocupada, setOcupada] = useState(false);
   return (
     <>
-      <DisplayPageContenido />
+      <DisplayPageContenido onOcupada={setOcupada} />
+      <SirenaAltavozTV jugando={ocupada} />
       <AvisoSonidoTV />
     </>
   );
 }
 
-function DisplayPageContenido() {
+function DisplayPageContenido({ onOcupada }) {
   const [premios, setPremios] = useState([]);
   const [estado, setEstado] = useState(() => estadoDeReposo());
   const [entrada, setEntrada] = useState(null);
@@ -321,6 +325,7 @@ function DisplayPageContenido() {
   // pantalla entera (por encima de Ruleta, Bingo o el reposo) con la
   // rotación de números, hasta que termina y se ha visto el ganador.
   const sorteoEnDirecto = useSorteoDirecto({ modo: "tv" });
+  const enReposo = estado.endsWith("-reposo") || estado === "bingo-waiting";
   const clienteMesTV = useClasificacionClienteMes({ habilitado: estado === "clasificacion-reposo", refrescoMs: 30000 });
   // Celebración a pantalla completa al sumar puntos (CelebracionPuntosTV).
   const [celebracionClienteMes, setCelebracionClienteMes] = useState(null);
@@ -427,6 +432,8 @@ function DisplayPageContenido() {
   const juegoEnPantallaRef = useRef(false);
   const temporizadorVueltaRef = useRef(null);
   clienteMesTVRef.current = clienteMesTV.recargar;
+  const ocupada = !enReposo || Boolean(sorteoEnDirecto.directo || celebracionClienteMes || (ceremonia && estado === "clasificacion-reposo"));
+  useEffect(() => onOcupada?.(ocupada), [ocupada, onOcupada]);
   function terminarCelebracionClienteMes() {
     const actual = celebracionActualRef.current;
     if (actual?.broma) {
