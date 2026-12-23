@@ -8,6 +8,9 @@ import { NIVELES_BARRA } from "../utils/hipodromoReglas";
 
 const limite = (v, min, max) => Math.min(max, Math.max(min, Number(String(v).replace(",", ".")) || 0));
 
+// Se guarda en segundos. Menos de 2 minutos son ajustes del speaker antiguo: 10 minutos (igual que en juego.html).
+const minutosConexion = (s) => (Number(s) >= 120 ? Math.round(s / 60) : 10);
+
 export default function HipodromoSetos({ edicion, onGuardado }) {
   const [form, setForm] = useState(null);
   const [guardando, setGuardando] = useState(false);
@@ -16,7 +19,7 @@ export default function HipodromoSetos({ edicion, onGuardado }) {
   const bloqueada = edicion.estado === "terminada";
 
   useEffect(() => {
-    setForm({ niveles: edicion.barra_niveles, caida: edicion.caida_casillas, speaker: edicion.speaker_activo, pausa: edicion.speaker_pausa });
+    setForm({ niveles: edicion.barra_niveles, caida: edicion.caida_casillas, speaker: edicion.speaker_activo, pausa: minutosConexion(edicion.speaker_pausa) });
   }, [edicion]);
   if (!form) return null;
 
@@ -38,7 +41,7 @@ export default function HipodromoSetos({ edicion, onGuardado }) {
         barra_niveles: niveles,
         caida_casillas: Math.round(limite(form.caida, 1, 20)),
         speaker_activo: Boolean(form.speaker),
-        speaker_pausa: Math.round(limite(form.pausa, 10, 600)),
+        speaker_pausa: Math.round(limite(form.pausa, 2, 120)) * 60,
         updated_at: new Date().toISOString(),
       })
       .eq("id", edicion.id);
@@ -91,17 +94,18 @@ export default function HipodromoSetos({ edicion, onGuardado }) {
       <h4 style={{ ...tituloSeccion, marginTop: 6 }}>🎙️ Speaker de la TV</h4>
       <label style={campoCheckbox}>
         <input type="checkbox" checked={Boolean(form.speaker)} disabled={bloqueada} onChange={(e) => setForm((f) => ({ ...f, speaker: e.target.checked }))} />
-        <span>Speaker encendido: habla y canta la clasificación cuando nadie está jugando</span>
+        <span>Speaker encendido: cuando nadie juega, conecta con la carrera cada cierto tiempo</span>
       </label>
       <div style={fila}>
         <label style={{ ...campo, maxWidth: 320 }}>
-          <span>Descanso entre un bloque y el siguiente (segundos)</span>
-          <input id="hip-pausa" style={input} type="number" min={10} max={600} value={form.pausa} disabled={bloqueada} onChange={(e) => setForm((f) => ({ ...f, pausa: e.target.value }))} />
+          <span>Una conexión cada… (minutos)</span>
+          <input id="hip-pausa" style={input} type="number" min={2} max={120} value={form.pausa} disabled={bloqueada} onChange={(e) => setForm((f) => ({ ...f, pausa: e.target.value }))} />
         </label>
       </div>
       <p style={ayuda}>
-        Solo suena con la carrera en juego. Los nombres de los clientes se graban en Admin → Clientes («Nombre para el locutor»): si un
-        cliente no lo tiene grabado, el locutor usa las frases que no llevan nombre.
+        La conexión: jingle, los 10 primeros, cómo se juega y las casillas de regalo. El resto del tiempo se ve la carrera sin voz. Solo
+        suena con la carrera en juego. Los nombres de los clientes se graban en Admin → Clientes («Nombre para el locutor»): si un
+        cliente no lo tiene grabado, su puesto sale en pantalla pero no se dice.
       </p>
 
       {error && <div style={avisoError}>{error}</div>}

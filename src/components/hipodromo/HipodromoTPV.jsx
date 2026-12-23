@@ -1,8 +1,8 @@
 // GRAND NATIONAL LOJO · tiradas de un cliente en caja.
 //
-// El cliente juega mirando la TV grande y pulsando el BOTÓN ROJO, que es la
-// tecla Espacio del ordenador: la 1ª pulsación tira el dado; si hay seto, la
-// 2ª para la barra. El servidor saca el dado (hipodromo_tirar_qr), la TV
+// Las tiradas salen solas, una detrás de otra, como en la Loca Carrera. El
+// BOTÓN ROJO (tecla Espacio) solo se usa para saltar cuando el caballo llega
+// a un seto. El servidor saca el dado (hipodromo_tirar_qr), la TV
 // mide el salto y el servidor decide lo demás (hipodromo_resolver_salto).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "../../supabaseClient";
@@ -12,6 +12,9 @@ import { VILLANOS } from "../../utils/hipodromoReglas";
 
 // Si la TV no avisa de que ha terminado (se ha cerrado, p. ej.), se sigue.
 const ESPERA_MAX_MS = 240000;
+// Pausa antes de la 1ª tirada (la TV tiene que enseñar al cliente) y entre tiradas.
+const PRIMERA_MS = 3500;
+const ENTRE_MS = 1500;
 
 export function textoPremio(p) {
   const articulo = p?.articulo?.nombre ? `${p.cantidad || 1} ${Number(p.cantidad) === 1 ? (p.formato === "cajas" ? "caja" : "unidad") : p.formato || ""} de ${p.articulo.nombre}`.replace(/\s+/g, " ") : "";
@@ -37,7 +40,7 @@ function textoTirada(t) {
   return partes.join(" ");
 }
 
-export default function HipodromoTPV({ codigo, cliente, onPendientes, onPremio, children }) {
+export default function HipodromoTPV({ codigo, cliente, onPendientes, onPremio, onOtroJuego, children }) {
   const [pendientes, setPendientes] = useState(Number(cliente.pendientes) || 0);
   const [fase, setFase] = useState("listo"); // listo · tirando · salto · viendo
   const [lineas, setLineas] = useState([]);
@@ -49,6 +52,7 @@ export default function HipodromoTPV({ codigo, cliente, onPendientes, onPremio, 
   const pendientesRef = useRef(pendientes);
   const timerRef = useRef(null);
   const accionesRef = useRef({});
+  const primeraRef = useRef(true);
 
   const abrirEnTV = useCallback(() => {
     enviarEventoDisplay("hipodromo", {
@@ -74,7 +78,6 @@ export default function HipodromoTPV({ codigo, cliente, onPendientes, onPremio, 
     if (ocupadoRef.current || pendientesRef.current <= 0) return;
     if (!tvYaAbierta()) {
       setTvAbierta(false);
-      setError("Abre primero la pantalla grande: el salto se juega mirando la TV.");
       return;
     }
     ocupadoRef.current = true;
@@ -94,6 +97,16 @@ export default function HipodromoTPV({ codigo, cliente, onPendientes, onPremio, 
     timerRef.current = window.setTimeout(() => terminar(data.id), ESPERA_MAX_MS);
   }
 
+  // Tiradas automáticas. Se paran si falta la TV o si ha habido un error.
+  useEffect(() => {
+    if (fase !== "listo" || pendientes <= 0 || !tvAbierta || error) return undefined;
+    const t = window.setTimeout(() => {
+      primeraRef.current = false;
+      accionesRef.current.tirar();
+    }, primeraRef.current ? PRIMERA_MS : ENTRE_MS);
+    return () => window.clearTimeout(t);
+  }, [fase, pendientes, tvAbierta, error, lineas.length]);
+
   async function resolver(id, resultado) {
     if (tiradaRef.current?.id !== id || tiradaRef.current.estado === "hecha") return;
     setFase("viendo");
@@ -110,7 +123,7 @@ export default function HipodromoTPV({ codigo, cliente, onPendientes, onPremio, 
       }
       await new Promise((r) => window.setTimeout(r, 900));
     }
-    setError("No se ha podido guardar el salto (sin conexión). Vuelve a pulsar el botón rojo: la tirada no se pierde.");
+    setError("No se ha podido guardar el salto (sin conexión). Pulsa SEGUIR: la tirada no se pierde.");
   }
 
   function terminar(id) {
@@ -125,7 +138,11 @@ export default function HipodromoTPV({ codigo, cliente, onPendientes, onPremio, 
     pendientesRef.current = quedan;
     setPendientes(quedan);
     onPendientes?.(quedan);
-    if (t.estado !== "hecha") return;
+    if (t.estado !== "hecha") {
+      // Sin esto volvería a salir sola una y otra vez sin nadie delante.
+      setError((e) => e || "El salto se ha quedado sin hacer. Pulsa SEGUIR cuando el cliente esté listo.");
+      return;
+    }
     setLineas((l) => [...l, textoTirada(t)]);
     (t.eventos || []).forEach((e) => {
       if (e.tipo !== "meta" && e.tipo !== "mitad" && !(e.tipo === "regalo" && e.clase === "premio")) return;
@@ -136,10 +153,10 @@ export default function HipodromoTPV({ codigo, cliente, onPendientes, onPremio, 
     });
   }
 
-  // Una pulsación del botón rojo, venga del teclado o del botón de pantalla.
+  // Una pulsación del botón rojo, venga del teclado o del botón de pantalla:
+  // salta. Sin tirada en marcha no hace nada (el dado sale solo).
   function pulsar() {
     if (tiradaRef.current) enviarHipodromo("boton");
-    else tirar();
   }
   accionesRef.current = { tirar, resolver, terminar, pulsar };
 
@@ -147,7 +164,6 @@ export default function HipodromoTPV({ codigo, cliente, onPendientes, onPremio, 
     () =>
       escucharHipodromo((m) => {
         const a = accionesRef.current;
-        if (m.tipo === "boton-tv" && !tiradaRef.current) a.tirar();
         if (m.tipo === "salto") a.resolver(m.id, m.resultado);
         if (m.tipo === "fin") a.terminar(m.id);
       }),
@@ -176,13 +192,13 @@ export default function HipodromoTPV({ codigo, cliente, onPendientes, onPremio, 
 
   const jugando = fase !== "listo";
   const texto =
-    fase === "tirando" ? "Tirando el dado…" : fase === "salto" ? "¡SALTA! (botón rojo)" : fase === "viendo" ? "Mirad la TV grande" : "TIRAR EL DADO";
+    fase === "salto" ? "¡SALTA! (botón rojo)" : fase === "viendo" ? "Mirad la TV grande" : "El dado sale solo…";
 
   return (
     <div style={{ display: "grid", gap: 14 }}>
       <p style={estilos.info}>
-        El cliente juega mirando la TV y pulsando el <strong>botón rojo</strong> (tecla Espacio): primero para tirar el dado y, si llega a un seto,
-        otra vez para saltar en la zona verde.
+        El dado sale solo. El cliente mira la TV y solo pulsa el <strong>botón rojo</strong> (tecla Espacio) cuando su caballo llega a un seto,
+        para saltar en la zona verde.
       </p>
       {!tvAbierta && (
         <div style={estilos.aviso}>
@@ -220,12 +236,23 @@ export default function HipodromoTPV({ codigo, cliente, onPendientes, onPremio, 
       )}
       {pendientes > 0 || jugando ? (
         <>
-          <button type="button" onClick={pulsar} disabled={fase === "tirando" || fase === "viendo"} style={estilos.rojo(fase === "tirando" || fase === "viendo")}>
-            {texto}
-          </button>
+          {error && !jugando ? (
+            <button type="button" onClick={tirar} style={estilos.rojo(false)}>
+              SEGUIR ›
+            </button>
+          ) : (
+            <button type="button" onClick={pulsar} disabled={fase !== "salto"} style={estilos.rojo(fase !== "salto")}>
+              {texto}
+            </button>
+          )}
           <div style={estilos.quedan}>
             {jugando ? "🏇 En marcha" : `🎲 Le ${pendientes === 1 ? "queda 1 tirada" : `quedan ${pendientes} tiradas`}`}
           </div>
+          {onOtroJuego && !jugando && (error || !tvAbierta) && (
+            <button type="button" onClick={onOtroJuego} style={estilos.abrir}>
+              Jugar antes a otro juego ›
+            </button>
+          )}
         </>
       ) : (
         children

@@ -1,7 +1,7 @@
 // GRAND NATIONAL LOJO · vídeos y audios que se pueden cambiar desde
 // Admin → Promociones → Grand National → «Vídeos y audios».
 //
-// Cada hueco (escena, bloque del speaker o momento del locutor) tiene los
+// Cada hueco (escena, momento del locutor o pieza de la conexión) tiene los
 // originales, que están en public/hipodromo, y los que se suban, que van al
 // almacén «hipodromo» de Supabase. Las `ref` son las que entiende el juego.
 import { supabase } from "../supabaseClient";
@@ -40,10 +40,6 @@ export const GRUPOS_ESCENAS = [
   },
   { titulo: "🏆 Regalo y meta", huecos: [escena("regalo", "Casilla de regalo", "esc_regalo.mp4"), escena("meta", "Cruza la meta", "esc_meta.mp4")] },
 ];
-
-export const BLOQUES = ["Bienvenida", "Cómo se participa", "El dado", "Los setos", "Remontar", "Los villanos", "Los héroes", "Los regalos", "Emoción", "Haz tu pedido"].map(
-  (texto, i) => ({ ref: `bloque:${i + 1}`, texto, src: `${R}spk_${i + 1}.mp4`, orden: i + 1 })
-);
 
 // Momentos del locutor. src = trozos que suenan seguidos ([nombre] = hueco del nombre).
 const loc = (k) => `${R}loc_${k}.mp3`;
@@ -104,9 +100,21 @@ export const GRUPOS_FRASES = [
       ["regalo", "del regalo", "¡Menuda alegría!…", 121.97, 130.32],
     ].map(([k, t, frase, a, b]) => momento(`despues:${k}`, `Después ${t}`, [[frase, corte(4, a, b)]])),
   },
+];
+
+// La conexión: lo que suena cuando nadie juega, en este orden. Los puestos 1º a 5º ya están grabados.
+const pieza = (clave, titulo, nota, originales = []) => ({ ...momento(`conexion:${clave}`, titulo, originales), nota, sinNombre: true });
+export const GRUPOS_CONEXION = [
   {
-    titulo: "💬 Cuando nadie juega",
-    huecos: [{ ...momento("reposo", "Comentarios sueltos entre bloques", []), nota: "Además de los que suelta el juego. Aquí no se dice el nombre de ningún cliente.", sinNombre: true }],
+    titulo: "📡 La conexión, por orden",
+    huecos: [
+      pieza("jingle", "1. El jingle", "Suena primero y sin efecto de megafonía.", [["Ven a Cash Lojo que te va a gustar… (el del regalo)", "/hipodromo/con_jingle.mp3"]]),
+      pieza("entrada", "2. La entrada", "«Y ahora conectamos con el Grand National de Cash Lojo, para ver cómo va la carrera.»", [["¡Muy buenas a todos y bienvenidos al hipódromo de Cash Lojo! (provisional)", "/hipodromo/con_entrada.mp3"]]),
+      pieza("diez", "3. Del 6º al 10º", "Los cinco primeros ya se dicen solos. Este audio suena después, y detrás el juego dice los nombres del sexto al décimo. Hasta que lo subas, esos cinco solo salen en pantalla."),
+      pieza("explicacion", "4. Cómo se juega y los regalos", "Un solo audio con todo: el pedido, el dado, el botón rojo en el seto y las casillas de regalo, en ese orden, para que cuadre con lo que se ve.", [
+        ["Haga su pedido… el dado… los setos… las casillas moradas (provisional)", ...["pedido", "dado", "seto", "regalos"].map((k) => `/hipodromo/con_${k}.mp3`)],
+      ]),
+    ],
   },
 ];
 
@@ -121,7 +129,6 @@ export const hayClave = () => rpc("hipodromo_medios_hay_clave");
 export const entrar = (clave) => rpc("hipodromo_medios_entrar", { p_clave: clave });
 export const ponerClave = (actual, nueva) => rpc("hipodromo_medios_poner_clave", { p_actual: actual, p_nueva: nueva });
 export const encender = (clave, { id = null, ref = null }, activo) => rpc("hipodromo_medios_encender", { p_clave: clave, p_id: id, p_ref: ref, p_activo: activo });
-export const ordenar = (clave, id, orden) => rpc("hipodromo_medios_ordenar", { p_clave: clave, p_id: id, p_orden: orden });
 
 export async function listarMedios() {
   const d = await rpc("hipodromo_medios_lista");

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { contenedor, tituloSeccion, campo, campoCheckbox, input, fila, boton, botonSecundario, botonPeligro, avisoError, avisoOk, ayuda } from "./lojopolyEstilos";
-import { BLOQUES, GRUPOS_ESCENAS, GRUPOS_FRASES, MAX_MB, MAX_SEGUNDOS_ESCENA, borrarMedio, encender, entrar, hayClave, listarMedios, ordenar, ponerClave, subirMedio } from "../utils/hipodromoMedios";
+import { GRUPOS_CONEXION, GRUPOS_ESCENAS, GRUPOS_FRASES, MAX_MB, MAX_SEGUNDOS_ESCENA, borrarMedio, encender, entrar, hayClave, listarMedios, ponerClave, subirMedio } from "../utils/hipodromoMedios";
 
 // 🎬 Vídeos y audios del hipódromo: cambiar los que hay, añadir versiones que
-// se alternan, bloques nuevos del speaker y frases del locutor. Con clave
+// se alternan, las piezas de la conexión y frases del locutor. Con clave
 // propia, que comprueba el servidor en cada cambio.
 
 const SESION = "lojo-hipodromo-medios";
@@ -22,8 +22,6 @@ const guardarSesion = (v) => {
     /* sin sessionStorage */
   }
 };
-
-const HUECO_BLOQUES = { tipo: "bloque", clave: "speaker", titulo: "Bloques del speaker", originales: BLOQUES };
 
 export default function HipodromoMedios() {
   const [clave, setClave] = useState(leerSesion);
@@ -150,7 +148,7 @@ function Medios({ clave, onClave }) {
 
   if (!datos) return error ? <div style={avisoError}>{error}</div> : <p style={{ color: "#6b7280" }}>Cargando vídeos y audios...</p>;
   const comun = { clave, datos, hacer, ocupado };
-  const grupos = vista === "escenas" ? GRUPOS_ESCENAS : GRUPOS_FRASES;
+  const grupos = { escenas: GRUPOS_ESCENAS, conexion: GRUPOS_CONEXION, frases: GRUPOS_FRASES }[vista];
 
   return (
     <div style={contenedor}>
@@ -170,7 +168,7 @@ function Medios({ clave, onClave }) {
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }} role="tablist">
         {[
           ["escenas", "🎬 Vídeos de las escenas"],
-          ["bloques", "📢 Bloques del speaker"],
+          ["conexion", "📡 La conexión (cuando nadie juega)"],
           ["frases", "🎙️ Frases del locutor"],
         ].map(([id, t]) => (
           <button key={id} type="button" role="tab" aria-selected={vista === id} style={pestana(vista === id)} onClick={() => setVista(id)}>
@@ -184,18 +182,14 @@ function Medios({ clave, onClave }) {
         {mensaje && !ocupado && <div style={avisoOk}>{mensaje}</div>}
       </div>
 
-      {vista === "bloques" ? (
-        <Bloques {...comun} />
-      ) : (
-        grupos.map((g) => (
-          <section key={g.titulo} style={{ display: "grid", gap: 10 }}>
-            <strong style={{ fontSize: 16, color: "#111827" }}>{g.titulo}</strong>
-            {g.huecos.map((h) => (
-              <Hueco key={h.clave} hueco={h} {...comun} />
-            ))}
-          </section>
-        ))
-      )}
+      {grupos.map((g) => (
+        <section key={g.titulo} style={{ display: "grid", gap: 10 }}>
+          <strong style={{ fontSize: 16, color: "#111827" }}>{g.titulo}</strong>
+          {g.huecos.map((h) => (
+            <Hueco key={h.clave} hueco={h} {...comun} />
+          ))}
+        </section>
+      ))}
     </div>
   );
 }
@@ -204,7 +198,7 @@ function Hueco({ hueco, clave, datos, hacer, ocupado }) {
   const [abierto, setAbierto] = useState(false);
   const propios = datos.medios.filter((m) => m.tipo === hueco.tipo && m.clave === hueco.clave);
   const encendidos = hueco.originales.filter((o) => !datos.apagados.includes(o.ref)).length + propios.filter((m) => m.activo).length;
-  // El último encendido no se puede apagar (en «reposo» sí: no hay originales).
+  // El último encendido no se puede apagar (si el hueco no tiene original, sí).
   const fijo = (on) => on && encendidos <= 1 && hueco.originales.length > 0;
   const esVideo = hueco.tipo === "escena";
   return (
@@ -244,55 +238,7 @@ function Hueco({ hueco, clave, datos, hacer, ocupado }) {
   );
 }
 
-function Bloques({ clave, datos, hacer, ocupado }) {
-  const propios = datos.medios.filter((m) => m.tipo === "bloque");
-  const lista = [
-    ...BLOQUES.map((b) => ({ ...b, on: !datos.apagados.includes(b.ref) })),
-    ...propios.map((m) => ({ id: m.id, texto: m.nombre, src: m.url, orden: Number(m.orden), on: m.activo })),
-  ].sort((a, b) => a.orden - b.orden);
-  const encendidos = lista.filter((b) => b.on).length;
-
-  // Un bloque propio se coloca justo a mitad entre los dos vecinos.
-  function mover(i, paso) {
-    const resto = lista.filter((_, j) => j !== i);
-    const k = i + paso;
-    if (k < 0 || k > resto.length) return;
-    const a = resto[k - 1]?.orden ?? resto[0].orden - 1;
-    const b = resto[k]?.orden ?? a + 2;
-    hacer(() => ordenar(clave, lista[i].id, (a + b) / 2), "Orden cambiado.");
-  }
-
-  return (
-    <div style={{ display: "grid", gap: 10 }}>
-      <p style={ayuda}>
-        El speaker los pone por este orden cuando nadie juega. Cada bloque es un vídeo con su locución ya dentro. Para cambiar un original, apágalo y sube el nuevo: con
-        las flechas lo pones en su sitio.
-      </p>
-      {lista.map((b, i) => (
-        <Version
-          key={b.ref || b.id}
-          texto={`${i + 1}. ${b.texto}`}
-          etiqueta={b.ref ? "Original" : "Subido por ti"}
-          src={b.src}
-          esVideo
-          on={b.on}
-          bloqueado={ocupado || (b.on && encendidos <= 1)}
-          onCambiar={() => hacer(() => encender(clave, b.ref ? { ref: b.ref } : { id: b.id }, !b.on), b.on ? "Apagado." : "Encendido.")}
-          onSubir={b.id && i > 0 ? () => mover(i, -1) : null}
-          onBajar={b.id && i < lista.length - 1 ? () => mover(i, 1) : null}
-          onBorrar={b.id ? () => window.confirm(`¿Borrar «${b.texto}»? No se puede deshacer.`) && hacer(() => borrarMedio(clave, HUECO_BLOQUES, b.id), "Borrado.") : null}
-        />
-      ))}
-      <Subir
-        hueco={HUECO_BLOQUES}
-        ocupado={ocupado}
-        onSubir={(archivo, op) => hacer(() => subirMedio(clave, HUECO_BLOQUES, archivo, { ...op, orden: Math.max(...lista.map((b) => b.orden)) + 1 }), "Bloque añadido al final. Con las flechas lo cambias de sitio.")}
-      />
-    </div>
-  );
-}
-
-function Version({ texto, etiqueta, src, esVideo, on, bloqueado, onCambiar, onBorrar, onSubir, onBajar }) {
+function Version({ texto, etiqueta, src, esVideo, on, bloqueado, onCambiar, onBorrar }) {
   const [ver, setVer] = useState(false);
   return (
     <div style={{ ...version, opacity: on ? 1 : 0.65 }}>
@@ -302,8 +248,6 @@ function Version({ texto, etiqueta, src, esVideo, on, bloqueado, onCambiar, onBo
         </label>
         <span style={{ flex: 1, minWidth: 180, fontSize: 14, color: "#111827" }}>{texto}</span>
         <span style={chapa}>{etiqueta}</span>
-        {onSubir && <button type="button" style={botonSecundario} disabled={bloqueado} onClick={onSubir} aria-label="Subir un puesto">↑</button>}
-        {onBajar && <button type="button" style={botonSecundario} disabled={bloqueado} onClick={onBajar} aria-label="Bajar un puesto">↓</button>}
         <button type="button" style={botonSecundario} onClick={() => setVer((v) => !v)}>
           {ver ? "Cerrar" : esVideo ? "▶ Ver" : "▶ Oír"}
         </button>

@@ -1460,6 +1460,13 @@ export default function StorePage() {
     finalizarPartida();
   }
 
+  // Botón «SIGUIENTE JUEGO»: si queda más de uno se elige; si solo queda uno,
+  // se va directo a él (los que juegan solos empiezan sin tocar nada más).
+  function siguienteJuego() {
+    if (entitlement?.roulette_available) setEstado("game-choice");
+    else continuarTrasRuleta();
+  }
+
   async function consumirSorteo() {
     if (!entitlement?.id || !entitlement?.code) return;
 
@@ -2205,7 +2212,7 @@ export default function StorePage() {
               <h2 style={{ margin: 0 }}>Bola registrada</h2>
               <p style={styles.info}>El cartón del cliente se actualizará en tiempo real si contiene este número.</p>
               {estado === "bingo-result-with-roulette" ? (
-                <button type="button" onClick={() => setEstado("game-choice")} style={styles.rouletteActionButton}>ELEGIR SIGUIENTE JUEGO ›</button>
+                <button type="button" onClick={siguienteJuego} style={styles.rouletteActionButton}>SIGUIENTE JUEGO ›</button>
               ) : (
                 <button type="button" onClick={finalizarPartida} style={styles.nextButton}>FINALIZAR ›</button>
               )}
@@ -2234,7 +2241,7 @@ export default function StorePage() {
                 📺 Volver a Cliente del mes en pantalla grande
               </button>
               {(entitlement.roulette_available || entitlement.bingo_available || entitlement.lojopoly_available || entitlement.carrera_available || entitlement.hipodromo_available) ? (
-                <button type="button" onClick={() => setEstado("game-choice")} style={styles.rouletteActionButton}>ELEGIR SIGUIENTE JUEGO ›</button>
+                <button type="button" onClick={siguienteJuego} style={styles.rouletteActionButton}>SIGUIENTE JUEGO ›</button>
               ) : (
                 <button type="button" onClick={finalizarPartida} style={styles.nextButton}>FINALIZAR ›</button>
               )}
@@ -2271,7 +2278,7 @@ export default function StorePage() {
                   : "última tirada"}
               </div>
             ) : entitlement.roulette_available || entitlement.bingo_available || entitlement.sorteo_available || entitlement.carrera_available || entitlement.hipodromo_available ? (
-              <button type="button" onClick={() => setEstado("game-choice")} style={styles.rouletteActionButton}>ELEGIR SIGUIENTE JUEGO ›</button>
+              <button type="button" onClick={siguienteJuego} style={styles.rouletteActionButton}>SIGUIENTE JUEGO ›</button>
             ) : (
               <button type="button" onClick={finalizarPartida} style={styles.nextButton}>FINALIZAR ›</button>
             )}
@@ -2307,7 +2314,7 @@ export default function StorePage() {
                   : "última tirada"}
               </div>
             ) : entitlement.roulette_available || entitlement.bingo_available || entitlement.sorteo_available || entitlement.lojopoly_available || entitlement.hipodromo_available ? (
-              <button type="button" onClick={() => setEstado("game-choice")} style={styles.rouletteActionButton}>ELEGIR SIGUIENTE JUEGO ›</button>
+              <button type="button" onClick={siguienteJuego} style={styles.rouletteActionButton}>SIGUIENTE JUEGO ›</button>
             ) : (
               <button type="button" onClick={finalizarPartida} style={styles.nextButton}>FINALIZAR ›</button>
             )}
@@ -2328,9 +2335,14 @@ export default function StorePage() {
               )
             }
             onPremio={premioHipodromo}
+            onOtroJuego={
+              entitlement.roulette_available || entitlement.bingo_available || entitlement.sorteo_available || entitlement.lojopoly_available || entitlement.carrera_available
+                ? () => setEstado("game-choice")
+                : null
+            }
           >
             {entitlement.roulette_available || entitlement.bingo_available || entitlement.sorteo_available || entitlement.lojopoly_available || entitlement.carrera_available ? (
-              <button type="button" onClick={() => setEstado("game-choice")} style={styles.rouletteActionButton}>ELEGIR SIGUIENTE JUEGO ›</button>
+              <button type="button" onClick={siguienteJuego} style={styles.rouletteActionButton}>SIGUIENTE JUEGO ›</button>
             ) : (
               <button type="button" onClick={finalizarPartida} style={styles.nextButton}>FINALIZAR ›</button>
             )}
