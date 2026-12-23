@@ -59,6 +59,13 @@ function avisarVentanas(tipo) {
   }
 }
 
+// En móviles y tabletas nunca: ni suena ni sale el aviso.
+const ES_MOVIL =
+  typeof navigator !== "undefined" &&
+  (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
+// Solo en el ordenador de la tienda: el que abre la pantalla grande.
+const equipoConSirena = (tv) => !ES_MOVIL && (tv || Boolean(leer(CLAVE_TV_VIVA)));
+
 export const sirenaActivada = () => leer(CLAVE_APAGADA) !== "1";
 
 export function activarSirena(si) {
@@ -114,7 +121,7 @@ export function useSirenaPedidos({ tv = false } = {}) {
   const vivoRef = useRef(true);
 
   const revisar = useCallback(async () => {
-    if (!sirenaActivada() || (!tv && !leer(CLAVE_TV_VIVA))) {
+    if (!sirenaActivada() || !equipoConSirena(tv)) {
       setPedidos([]);
       return;
     }
@@ -148,7 +155,7 @@ export function useSirenaPedidos({ tv = false } = {}) {
     try {
       canal = new BroadcastChannel(CANAL);
       canal.onmessage = ({ data }) => {
-        if (data === "probar") setPrueba(true);
+        if (data === "probar") setPrueba(equipoConSirena(tv));
         else if (data === "apagar") {
           setPrueba(false);
           setPedidos([]);
