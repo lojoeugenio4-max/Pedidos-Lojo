@@ -1314,7 +1314,7 @@ function drawParts(cx){
    Lo que se ve cuando nadie está jugando: planos cortos de un pelotón corriendo (adelantamientos, setos,
    caídas, llegada) con el vídeo del regalo y el de la meta de vez en cuando, sin voz. Cada cierto tiempo, LA CONEXIÓN. Los caballos no llevan
    nombre: son de exhibición. La clasificación de verdad va en la franja de abajo. */
-const CARRILES=[-62,-40,-18,6,30],SH={i:-1,tipo:'',t:0,dur:0,cs:[],cam:0,z:1,seto:null,meta:null,polvo:[],rot:null,lento:1,oscuro:0,tr:0,orden:0};
+const CARRILES=[-62,-40,-18,6,30],SH={i:-1,tipo:'',t:0,dur:0,cs:[],cam:0,z:1,seto:null,meta:null,polvo:[],lento:1,oscuro:0,tr:0,orden:0};
 const vf=document.createElement('video');vf.muted=true;vf.playsInline=true;vf.preload='auto';let vfRoto=false,vfFin=0,vfIni=0;
 vf.addEventListener('error',()=>{vfRoto=true});
 /* [escena, desde, hasta] en segundos */
@@ -1340,7 +1340,7 @@ function prepararVideo(cual){
   const src=videoDe(q[0]),orig=src===q[0].video;vfIni=orig?q[1]:0;vfFin=orig?q[2]:7;vf.setAttribute('src',src);vf.currentTime=vfIni;return SH.listo=true;
 }
 function empezarPlano(tipo){
-  SH.tipo=tipo;SH.t=0;SH.cs=[];SH.seto=null;SH.meta=null;SH.rot=null;SH.lento=1;SH.z=1;SH.polvo=[];SH.oscuro=1;SH.hecho=false;SH.visto=false;SH.foco=null;SH.dx=rnd(0,30000);
+  SH.tipo=tipo;SH.t=0;SH.cs=[];SH.seto=null;SH.meta=null;SH.lento=1;SH.z=1;SH.polvo=[];SH.oscuro=1;SH.hecho=false;SH.visto=false;SH.foco=null;SH.dx=rnd(0,30000);
   const x0=SH.dx,mez=[0,1,2,3,4,5,6].sort(()=>Math.random()-.5);
   if(tipo==='peloton'){SH.dur=8;SH.z=rnd(1,1.18);mez.forEach((n,k)=>SH.cs.push(caballoSh(n,x0-k*105+rnd(-25,25),k%5,560)))}
   else if(tipo==='setos'){SH.dur=8;SH.z=1.08;SH.seto=x0+1250;mez.slice(0,6).forEach((n,k)=>SH.cs.push(caballoSh(n,x0-k*165,(k*2)%5,560)));SH.cs.forEach(c=>c.a=25);SH.cs[rint(2,4)].tropieza=true}
@@ -1358,16 +1358,17 @@ const mediaSh=a=>a.reduce((s,c)=>s+c.x,0)/a.length;
 function centroSh(){return SH.foco?mediaSh(SH.foco)+30:SH.tipo==='llegada'?Math.max(...SH.cs.map(c=>c.x))-120:mediaSh(SH.cs)+40}
 function siguientePlano(){if(SH.tipo==='video')vf.pause();SH.i=(SH.i+1)%GUION.length;empezarPlano(GUION[SH.i]);if(GUION[(SH.i+1)%GUION.length]==='video')prepararVideo()}
 function pararShow(){if(SH.tipo){vf.pause();SH.tipo='';SH.cs=[];SH.polvo=[]}}
-function rotulo(t,c){SH.rot={t,c,age:0}}
 function terrones(c,n,hoja){const s=1+CARRILES[c.carril]/230;for(let i=0;i<n;i++)SH.polvo.push({x:c.x-60*s+rnd(-20,20)+(hoja?110:0),y:GROUND+CARRILES[c.carril]-(hoja?rnd(20,90):4),vx:c.v*(hoja?.5:.35)+rnd(-120,60),vy:rnd(-260,-60),r:rnd(2,6),age:0,life:rnd(.35,.8),hoja})}
 function updateShow(dt0){
   if(!hayShow()){if(SH.tipo)pararShow();return false}
   /* en la conexión, cada parte tiene su plano */
   const sc=segCon();
-  if(sc){if(SH.seg!==sc){SH.seg=sc;vf.pause();SH.listo=false;const p=PLANO_CON[sc.tipo];if(p==='video')prepararVideo('regalo');empezarPlano(p)}
+  if(sc){if(SH.seg!==sc){SH.seg=sc;vf.pause();const p=PLANO_CON[sc.tipo],sig=CON.seg[CON.seg.indexOf(sc)+1];SH.listo=false;
+    if(p==='video'){if(SH.prep)SH.listo=true;else prepararVideo('regalo')}
+    empezarPlano(p);SH.prep=!!sig&&PLANO_CON[sig.tipo]==='video'&&!!prepararVideo('regalo')}   /* el vídeo del regalo se carga durante el plano anterior */
     else if(SH.t>SH.dur){SH.listo=false;empezarPlano(SH.tipo==='setos'?'setos':'peloton')}}
-  else{if(SH.seg){SH.seg=null;SH.listo=false;SH.t=SH.dur+1}if(!SH.tipo||SH.t>SH.dur)siguientePlano()}
-  SH.t+=dt0;SH.tr+=dt0;SH.oscuro=Math.max(0,SH.oscuro-dt0*4);if(SH.rot)SH.rot.age+=dt0;
+  else{if(SH.seg){SH.seg=null;SH.prep=false;SH.listo=false;SH.t=SH.dur+1}if(!SH.tipo||SH.t>SH.dur)siguientePlano()}
+  SH.t+=dt0;SH.tr+=dt0;SH.oscuro=Math.max(0,SH.oscuro-dt0*4);
   if(SH.tipo==='video'){if(vfRoto||(vf.currentTime>=vfFin&&SH.t>.6)||SH.t>24||vf.ended||(SH.t>5&&vf.readyState<2))SH.t=SH.dur+1;return true}
   if(SH.tipo==='circuito')return true;
   const dt=dt0*SH.lento;
@@ -1376,16 +1377,16 @@ function updateShow(dt0){
     if(c.pose==='fallen'){c.ft+=dt;v=560*Math.max(0,1-c.ft/.75)}
     c.x+=v*dt;c.fase+=dt*17;
     const s=1+CARRILES[c.carril]/230,d=SH.seto?c.x-setoX(c):-9999;
-    if(c.cae&&c.pose==='gallop'&&d>-105*s){c.pose='fallen';c.ft=0;SH.lento=.5;rotulo('¡CAÍDA!','#ff6b5e');gritoCaida();terrones(c,26,true);terrones(c,14);if(AC)jaleo(.09,2)}
+    if(c.cae&&c.pose==='gallop'&&d>-105*s){c.pose='fallen';c.ft=0;SH.lento=.5;gritoCaida();terrones(c,26,true);terrones(c,14);if(AC)jaleo(.09,2)}
     else if(!c.cae&&SH.seto&&d>-DESPEGUE*s&&d<ATERRIZA*s){c.pose='jump';c.jt=(d/s+DESPEGUE)/(DESPEGUE+ATERRIZA)}
-    else if(c.pose==='jump'){c.pose=c.tropieza?'stumble':'gallop';c.st=0;terrones(c,c.tropieza?18:8);if(c.tropieza){rotulo('¡CASI SE CAE!','#ffd34d');}else if(!SH.hecho&&SH.tipo==='setos'){SH.hecho=true;rotulo('¡QUÉ SALTO!','#7dff8f');}}
+    else if(c.pose==='jump'){c.pose=c.tropieza?'stumble':'gallop';c.st=0;terrones(c,c.tropieza?18:8);if(c.tropieza){}else if(!SH.hecho&&SH.tipo==='setos'){SH.hecho=true;}}
     if(c.pose==='stumble'){c.st+=dt/.8;if(c.st>=1)c.pose='gallop'}
     if(c.pose==='gallop'&&Math.random()<dt*7)terrones(c,2);
   });
   if(SH.tipo==='caida'&&SH.cs[1].ft>1.1)SH.lento=1;
-  if(SH.tipo==='duelo'&&!SH.hecho&&SH.cs[1].x>SH.cs[0].x+60){SH.hecho=true;rotulo('¡ADELANTAMIENTO!','#e2b33c');if(AC)jaleo(.08,2)}
-  if(SH.tipo==='llegada'&&!SH.hecho&&SH.cs.some(c=>c.x+110>SH.meta)){SH.hecho=true;SH.lento=.45;rotulo('¡POR MEDIO CUERPO!','#e2b33c');if(AC)jaleo(.1,2.5)}
-  if(SH.tipo==='peloton'&&!SH.hecho){const l=SH.cs.reduce((a,b)=>b.x>a.x?b:a);if(SH.lid&&SH.lid!==l&&SH.t>2.2){SH.hecho=true;rotulo('¡CAMBIO EN CABEZA!','#e2b33c');}SH.lid=SH.t<.2?l:SH.lid||l;if(SH.t>2.2)SH.lid=l}
+  if(SH.tipo==='duelo'&&!SH.hecho&&SH.cs[1].x>SH.cs[0].x+60){SH.hecho=true;if(AC)jaleo(.08,2)}
+  if(SH.tipo==='llegada'&&!SH.hecho&&SH.cs.some(c=>c.x+110>SH.meta)){SH.hecho=true;SH.lento=.45;if(AC)jaleo(.1,2.5)}
+  if(SH.tipo==='peloton'&&!SH.hecho){const l=SH.cs.reduce((a,b)=>b.x>a.x?b:a);if(SH.lid&&SH.lid!==l&&SH.t>2.2){SH.hecho=true;}SH.lid=SH.t<.2?l:SH.lid||l;if(SH.t>2.2)SH.lid=l}
   SH.polvo.forEach(p=>{p.age+=dt;p.vy+=720*dt;p.x+=p.vx*dt;p.y+=p.vy*dt});SH.polvo=SH.polvo.filter(p=>p.age<p.life);
   SH.cam+=(centroSh()-SH.cam)*Math.min(1,dt0*(SH.tipo==='caida'?6:4))+0;
   return true;
@@ -1424,7 +1425,6 @@ function drawShow(){
     const o=cx*1.75*z,y=664;ctx.fillStyle='rgba(243,239,226,.92)';ctx.fillRect(0,y-30,W,9);for(let i=Math.floor(o/260);i<o/260+W/260+1;i++)ctx.fillRect(i*260-o,y-26,12,60);
   }
   if(SH.oscuro>0){ctx.fillStyle='rgba(0,0,0,'+SH.oscuro+')';ctx.fillRect(0,0,W,H)}
-  const r=SH.rot;if(!CON&&r&&r.age<1.7){const m=msg;msg={t:r.t,c:r.c,d:1.7,s:72,age:r.age};drawMsg(150);msg=m}
   franjaSh();if(CON)dibujarConexion();
 }
 function franjaSh(){
@@ -1462,13 +1462,14 @@ function dibujarConexion(){
       ctx.fillStyle=q.silk;ctx.beginPath();ctx.arc(x+44,y+39,28,0,7);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.stroke();ctx.fillStyle=silkText(q.silk);ctx.font='30px '+FD;ctx.textAlign='center';ctx.fillText(i+1,x+44,y+41);
       ctx.textAlign='left';ctx.fillStyle=on?'#082419':'#f3efe2';let px=32;ctx.font='700 '+px+'px '+FC;while(ctx.measureText(q.name).width>cw-104&&px>20)ctx.font='700 '+(--px)+'px '+FC;let n=q.name;while(ctx.measureText(n).width>cw-104&&n.length>4)n=n.slice(0,-2)+'…';ctx.fillText(n,x+88,y+28);
       ctx.fillStyle=on?'#1f4a2a':'#a9c2b3';ctx.font='600 20px '+FC;ctx.fillText(q.pos>=META?'META':vuelta(q.pos)+'ª vuelta · casilla '+q.pos,x+88,y+58);ctx.textAlign='center'});
-  }else{
-    const T={pedido:['HAZ TU PEDIDO POR LA APP','Y tendrás tus tiradas'],dado:['EL DADO SALE SOLO','Tu caballo avanza las casillas que salgan'],seto:['EN EL SETO, PULSA EL BOTÓN ROJO','En el momento justo, y tu caballo salta'],regalos:['CASILLAS CON REGALO','Las moradas esconden premios']}[s.tipo],pasos=CON.seg.filter(q=>PASOS.some(p=>p[0]===q.tipo));
-    ctx.fillStyle='rgba(8,36,25,.88)';ctx.fillRect(0,84,W,150);ctx.fillStyle='#e2b33c';ctx.fillRect(0,84,W,4);ctx.fillRect(0,230,W,4);
-    ctx.beginPath();ctx.arc(96,159,46,0,7);ctx.fill();ctx.fillStyle='#082419';ctx.font='56px '+FD;ctx.fillText(pasos.indexOf(s)+1,96,162);
-    texto(T[0],W/2+50,140,58,'#f3efe2',W-260);ctx.font='700 32px '+FC;ctx.fillStyle='#e2b33c';ctx.fillText(T[1],W/2+50,196);
-    if(s.tipo==='dado'){const n=e<1.6?1+Math.floor(e*11)%6:6;drawDice(W/2-75,300-(e<1.6?Math.abs(Math.sin(e*7))*40:0),n,150)}
-    if(s.tipo==='seto'){const k=Math.sin(e*5)>.3?10:0,x=W-150,y=350;ctx.fillStyle='#20262b';ctx.beginPath();ctx.ellipse(x,y+34,92,44,0,0,7);ctx.fill();ctx.fillStyle='#8f1713';ctx.beginPath();ctx.ellipse(x,y+16,70,34,0,0,7);ctx.fill();ctx.fillRect(x-70,y-14+k,140,30-k);ctx.fillStyle='#e8302a';ctx.beginPath();ctx.ellipse(x,y-14+k,70,34,0,0,7);ctx.fill();ctx.fillStyle='rgba(255,255,255,.35)';ctx.beginPath();ctx.ellipse(x-20,y-24+k,26,9,-.2,0,7);ctx.fill()}
+  }else if(s.tipo==='seto'){
+    /* la barra de energía y el botón, como en el juego: el botón baja al pasar por la zona verde, a la vez que salta el primer caballo */
+    const u=e%3.4,para=u>=2,q=(para?2:u)*1.25%2,v=q>1?2-q:q,bw=640,bh=40,bx=W/2-bw/2-70,by=122;
+    ctx.fillStyle='rgba(8,36,25,.92)';rr(bx-34,84,bw+250,116,18);ctx.fill();ctx.strokeStyle='#e2b33c';ctx.lineWidth=4;ctx.stroke();
+    ctx.fillStyle='#b8352b';ctx.fillRect(bx,by,bw,bh);ctx.fillStyle='#e9b52f';ctx.fillRect(bx+.29*bw,by,.42*bw,bh);ctx.fillStyle='#3fbf55';ctx.fillRect(bx+.39*bw,by,.22*bw,bh);ctx.strokeStyle='#f3efe2';ctx.lineWidth=3;ctx.strokeRect(bx,by,bw,bh);
+    ctx.fillStyle='#fff';ctx.fillRect(bx+v*bw-4,by-14,8,bh+28);ctx.strokeStyle='#082419';ctx.lineWidth=2;ctx.strokeRect(bx+v*bw-4,by-14,8,bh+28);
+    const k=para&&u<2.7?14:0,x=bx+bw+108,y=140;
+    ctx.fillStyle='#20262b';ctx.beginPath();ctx.ellipse(x,y+26,78,30,0,0,7);ctx.fill();ctx.fillStyle='#8f1713';ctx.beginPath();ctx.ellipse(x,y+12,58,24,0,0,7);ctx.fill();ctx.fillRect(x-58,y-14+k,116,26-k);ctx.fillStyle=k?'#ff6b5e':'#e8302a';ctx.beginPath();ctx.ellipse(x,y-14+k,58,24,0,0,7);ctx.fill();ctx.fillStyle='rgba(255,255,255,.35)';ctx.beginPath();ctx.ellipse(x-16,y-21+k,22,7,-.2,0,7);ctx.fill();
   }
   ctx.restore();
 }
