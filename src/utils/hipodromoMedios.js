@@ -118,6 +118,19 @@ export const GRUPOS_CONEXION = [
   },
 ];
 
+// Sonidos de fondo. Se pueden apagar del todo; si se sube uno, suena el último en vez del original.
+const sonido = (clave, titulo, nota) => ({ ...momento(`sonido:${clave}`, titulo, [["Sonido del juego", `/hipodromo/son_${clave}.mp3`]]), nota, sinNombre: true, apagable: true });
+export const GRUPOS_SONIDOS = [
+  {
+    titulo: "🔊 Sonidos de fondo",
+    huecos: [
+      sonido("grada", "La grada animando", "Se repite sin parar y baja sola cuando habla el locutor, con el jingle y con los vídeos. Mejor de 20 segundos o más."),
+      sonido("galope", "Los caballos galopando", "Se repite mientras se ve a los caballos correr."),
+      sonido("ay", "El «¡ay!» de la grada", "Suena una vez cuando se cae un caballo. Mejor de 2 o 3 segundos."),
+    ],
+  },
+];
+
 // ---------- Supabase ----------
 const falta = (m) => (/schema cache|does not exist|Could not find/i.test(m) ? "Falta ejecutar migracion_hipodromo_medios.sql en Supabase." : m);
 async function rpc(nombre, args) {

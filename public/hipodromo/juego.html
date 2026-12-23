@@ -343,7 +343,7 @@ function vuelta(p){return p>=VUELTA?2:1}
 
 
 /* ---------- narrador por megafonía + público ---------- */
-let AC=null,silencio=false,entradaPA=null,publico=null,vozActual=null,vozFin=0,salidaDicha=false;const NARR={};
+let apartar=null,ambiente=null,AC=null,silencio=false,entradaPA=null,publico=null,vozActual=null,vozFin=0,salidaDicha=false;const NARR={};
 const PRE={};
 /* ---------- locutor (frases grabadas en ElevenLabs) ----------
    'N' = hueco del nombre del cliente. En Pedidos-Lojo el nombre lo graba el ADMIN
@@ -387,6 +387,7 @@ const TROZOS={
   recta:[[5,.13,7.31],[5,7.72,9.78],[5,10.13,14.09],[5,14.53,17.53]],
   gana:[[5,17.88,22.12,20.95],[5,22.56,29.65],[5,29.99,31.65],[5,32.28,42.4]]};
 for(const k of ['jingle','entrada','pedido','dado','seto','regalos'])PRE['loc_con_'+k]=fetch('con_'+k+'.mp3').then(r=>r.arrayBuffer());
+for(const k of ['grada','galope','caballo','ay'])PRE['son_'+k]=fetch('son_'+k+'.mp3').then(r=>r.arrayBuffer());
 for(const g of [2,3,4,5])PRE['sp_'+g]=fetch('sp_'+g+'.mp3').then(r=>r.arrayBuffer());
 const cortes={};
 /* sinNombre: usa el corte que acaba antes de «…a por» */
@@ -417,17 +418,40 @@ function iniciarAudio(){
   entradaPA=hp;hp.connect(lp);lp.connect(pk);pk.connect(sat);sat.connect(seco);seco.connect(sal);
   sat.connect(eco);eco.connect(ecoF);ecoF.connect(fb);fb.connect(eco);ecoF.connect(ecoG);ecoG.connect(sal);
   sat.connect(rev);rev.connect(revG);revG.connect(sal);sal.connect(AC.destination);
-  /* murmullo del público */
-  const len=AC.sampleRate*4,nb=AC.createBuffer(1,len,AC.sampleRate),d=nb.getChannelData(0);let b0=0,b1=0,b2=0;
-  for(let i=0;i<len;i++){const w=Math.random()*2-1;b0=.99765*b0+w*.099;b1=.963*b1+w*.2965;b2=.57*b2+w*1.0526;d[i]=(b0+b1+b2+w*.1848)*.11}
-  const ns=AC.createBufferSource();ns.buffer=nb;ns.loop=true;
-  const bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=700;bp.Q.value=.6;
-  publico=AC.createGain();publico.gain.value=0;
-  const lfo=AC.createOscillator();lfo.frequency.value=.23;const lfoG=AC.createGain();lfoG.gain.value=.012;lfo.connect(lfoG);lfoG.connect(publico.gain);
-  ns.connect(bp);bp.connect(publico);publico.connect(AC.destination);ns.start();lfo.start();
+  /* la grada: `publico` sube y baja con lo que pasa (jaleo) y `apartar` la baja cuando habla el locutor */
+  apartar=AC.createGain();apartar.gain.value=0;const tope=AC.createDynamicsCompressor();tope.threshold.value=-10;tope.ratio.value=6;apartar.connect(tope);tope.connect(AC.destination);ambiente=tope;
+  publico=AC.createGain();publico.gain.value=0;publico.connect(apartar);
   publico.gain.setTargetAtTime(silencio?0:.045,AC.currentTime,1.2);
   cargarFrasesPropias();
   for(const k in PRE)PRE[k].then(b=>AC.decodeAudioData(b.slice(0))).then(buf=>{NARR[k]=buf}).catch(()=>{});
+}
+/* sonidos que se pueden cambiar o apagar en Admin → Vídeos y audios → «Sonidos»: grada, galope y ay */
+const niveles=new Map();
+function sonidoDe(k){const a=propios('frase','sonido:'+k).map(m=>NARR['loc_@'+m.id]).filter(Boolean);if(a.length)return a[a.length-1];return APAGADOS.has('frase:sonido:'+k+':0')?null:NARR['son_'+k]||null}
+/* todos suenan parecido de fuertes, aunque el archivo venga muy alto o muy bajo */
+function fuerza(b){if(!niveles.has(b)){const d=b.getChannelData(0);let s=0,n=0;for(let i=0;i<d.length;i+=7){s+=d[i]*d[i];n++}niveles.set(b,Math.min(8,.1/Math.max(.004,Math.sqrt(s/n))))}return niveles.get(b)}
+const bucles={};
+function bucle(id,b,salida){
+  const q=bucles[id];if(q&&q.b===b)return q;
+  if(q){q.g.gain.setTargetAtTime(0,AC.currentTime,.2);try{q.s.stop(AC.currentTime+1)}catch(_){}delete bucles[id]}
+  if(!b)return null;
+  const s=AC.createBufferSource();s.buffer=b;s.loop=true;const g=AC.createGain();g.gain.value=0;s.connect(g);g.connect(salida);s.start(0,Math.random()*b.duration);return bucles[id]={b,s,g};
+}
+const hacia=(p,v,t)=>p.setTargetAtTime(v,AC.currentTime,t);
+/* se mira en cada fotograma: qué se ve, quién habla y cuánto tiene que sonar cada cosa */
+let ambT=0;
+function updateAmbiente(dt){
+  if(!AC||AC.state!=='running'||!apartar)return;ambT+=dt;if(ambT<.08)return;ambT=0;
+  const voz=hablando(),sc=segCon(),mudo=silencio||document.hidden||!started&&!TV;
+  const gr=sonidoDe('grada'),q=bucle('grada',gr,publico);if(q)hacia(q.g.gain,9*fuerza(gr),.4);
+  hacia(apartar.gain,mudo?0:sc&&sc.tipo==='jingle'?.04:voz?.2:1,voz?.12:.6);
+  const enShow=!!SH.tipo,corre=enShow?['peloton','setos','duelo','caida','llegada'].includes(SH.tipo):vid.hidden&&P&&P.pose==='gallop'&&['run','toTakeoff','especial','rivals','llegada'].includes(state);
+  const ga=enShow?sonidoDe('galope'):propios('frase','sonido:galope').length||APAGADOS.has('frase:sonido:galope:0')?sonidoDe('galope'):NARR.son_caballo,h=bucle('galope',ga||null,ambiente);
+  if(h){hacia(h.g.gain,!corre||mudo?0:fuerza(ga)*(sc&&sc.tipo==='jingle'?.05:voz?.14:enShow?.75:.6),corre?.1:.12);hacia(h.s.playbackRate,enShow?Math.max(.6,SH.lento):1,.1)}
+}
+function gritoCaida(){
+  const b=sonidoDe('ay');if(!b||!AC||silencio||document.hidden||CON)return;
+  const s=AC.createBufferSource(),g=AC.createGain();s.buffer=b;g.gain.value=Math.min(1,fuerza(b)*1.1);s.connect(g);g.connect(ambiente);s.start();
 }
 function callarLocutor(){CON=null;cartel=[];avisoS.hidden=true;vozFuentes.forEach(x=>{try{x.stop()}catch(_){}});vozFuentes=[];vozFin=0}
 /* reproduce varias piezas seguidas por la megafonía; cortar=true calla lo anterior */
@@ -687,7 +711,7 @@ function update(dt){
       break;
     case 'crash':{
       gallop(16);const tx=XSETO(plan.s)-(sprOK()?150:40);P.wx=Math.min(P.wx+GALOPE*dt,tx);
-      if(P.wx>=tx){state='fall';stT=0;locutor('caida');jaleo(.13,2.5);hedgeShake[plan.s]=.9;burst(HX+70,GROUND-60,26,'hoja');burst(HX+40,GROUND,18,'polvo');P.thrown=true;P.jx=0;P.jy=0;P.jr=0}
+      if(P.wx>=tx){state='fall';stT=0;gritoCaida();locutor('caida');jaleo(.13,2.5);hedgeShake[plan.s]=.9;burst(HX+70,GROUND-60,26,'hoja');burst(HX+40,GROUND,18,'polvo');P.thrown=true;P.jx=0;P.jy=0;P.jr=0}
       break;}
     case 'fall':{
       if(sprOK()){P.pose='fallen';P.rot=0;P.y=0;P.thrown=false;P.ft=stT;
@@ -872,7 +896,7 @@ function conexion(){
 const segCon=()=>CON&&(CON.seg.find(s=>AC.currentTime<s.z)||CON.seg[CON.seg.length-1]);
 /* se corta (un cliente ha pulsado, se ha escondido la página…): se vuelve a intentar a los 2 minutos como pronto */
 function finBloque(){if(!CON)return;callarLocutor();apuntarConexion(Date.now()-1000*Math.max(0,SPEAKER.pausa-120))}
-document.addEventListener('visibilitychange',()=>{if(document.hidden)finBloque()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)return;finBloque();if(apartar){hacia(apartar.gain,0,.1);if(bucles.galope)hacia(bucles.galope.g.gain,0,.05)}});
 document.addEventListener('click',e=>{if(CON&&e.target.closest('button:not([data-bloque])'))finBloque()},true);
 function updateSpeaker(dt){
   if(CON){
@@ -1347,7 +1371,7 @@ function updateShow(dt0){
     if(c.pose==='fallen'){c.ft+=dt;v=560*Math.max(0,1-c.ft/.75)}
     c.x+=v*dt;c.fase+=dt*17;
     const s=1+CARRILES[c.carril]/230,d=SH.seto?c.x-setoX(c):-9999;
-    if(c.cae&&c.pose==='gallop'&&d>-105*s){c.pose='fallen';c.ft=0;SH.lento=.5;rotulo('¡CAÍDA!','#ff6b5e');terrones(c,26,true);terrones(c,14);if(AC)jaleo(.09,2)}
+    if(c.cae&&c.pose==='gallop'&&d>-105*s){c.pose='fallen';c.ft=0;SH.lento=.5;rotulo('¡CAÍDA!','#ff6b5e');gritoCaida();terrones(c,26,true);terrones(c,14);if(AC)jaleo(.09,2)}
     else if(!c.cae&&SH.seto&&d>-DESPEGUE*s&&d<ATERRIZA*s){c.pose='jump';c.jt=(d/s+DESPEGUE)/(DESPEGUE+ATERRIZA)}
     else if(c.pose==='jump'){c.pose=c.tropieza?'stumble':'gallop';c.st=0;terrones(c,c.tropieza?18:8);if(c.tropieza){rotulo('¡CASI SE CAE!','#ffd34d');}else if(!SH.hecho&&SH.tipo==='setos'){SH.hecho=true;rotulo('¡QUÉ SALTO!','#7dff8f');}}
     if(c.pose==='stumble'){c.st+=dt/.8;if(c.st>=1)c.pose='gallop'}
@@ -1547,7 +1571,7 @@ if(TV){
   avisar('hip-listo');
 }
 let last=performance.now();
-function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;update(dt);updateSpeaker(dt);updateShow(dt);draw();requestAnimationFrame(loop)}
+function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;update(dt);updateSpeaker(dt);updateShow(dt);updateAmbiente(dt);draw();requestAnimationFrame(loop)}
 (document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(()=>requestAnimationFrame(loop));
 try{cv.focus({preventScroll:true})}catch(_){}
 })();

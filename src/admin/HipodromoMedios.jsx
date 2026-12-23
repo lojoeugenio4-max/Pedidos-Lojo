@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { contenedor, tituloSeccion, campo, campoCheckbox, input, fila, boton, botonSecundario, botonPeligro, avisoError, avisoOk, ayuda } from "./lojopolyEstilos";
-import { GRUPOS_CONEXION, GRUPOS_ESCENAS, GRUPOS_FRASES, MAX_MB, MAX_SEGUNDOS_ESCENA, borrarMedio, encender, entrar, hayClave, listarMedios, ponerClave, subirMedio } from "../utils/hipodromoMedios";
+import { GRUPOS_CONEXION, GRUPOS_ESCENAS, GRUPOS_FRASES, GRUPOS_SONIDOS, MAX_MB, MAX_SEGUNDOS_ESCENA, borrarMedio, encender, entrar, hayClave, listarMedios, ponerClave, subirMedio } from "../utils/hipodromoMedios";
 
 // 🎬 Vídeos y audios del hipódromo: cambiar los que hay, añadir versiones que
 // se alternan, las piezas de la conexión y frases del locutor. Con clave
@@ -148,7 +148,7 @@ function Medios({ clave, onClave }) {
 
   if (!datos) return error ? <div style={avisoError}>{error}</div> : <p style={{ color: "#6b7280" }}>Cargando vídeos y audios...</p>;
   const comun = { clave, datos, hacer, ocupado };
-  const grupos = { escenas: GRUPOS_ESCENAS, conexion: GRUPOS_CONEXION, frases: GRUPOS_FRASES }[vista];
+  const grupos = { escenas: GRUPOS_ESCENAS, conexion: GRUPOS_CONEXION, sonidos: GRUPOS_SONIDOS, frases: GRUPOS_FRASES }[vista];
 
   return (
     <div style={contenedor}>
@@ -169,6 +169,7 @@ function Medios({ clave, onClave }) {
         {[
           ["escenas", "🎬 Vídeos de las escenas"],
           ["conexion", "📡 La conexión (cuando nadie juega)"],
+          ["sonidos", "🔊 Sonidos"],
           ["frases", "🎙️ Frases del locutor"],
         ].map(([id, t]) => (
           <button key={id} type="button" role="tab" aria-selected={vista === id} style={pestana(vista === id)} onClick={() => setVista(id)}>
@@ -199,7 +200,7 @@ function Hueco({ hueco, clave, datos, hacer, ocupado }) {
   const propios = datos.medios.filter((m) => m.tipo === hueco.tipo && m.clave === hueco.clave);
   const encendidos = hueco.originales.filter((o) => !datos.apagados.includes(o.ref)).length + propios.filter((m) => m.activo).length;
   // El último encendido no se puede apagar (si el hueco no tiene original, sí).
-  const fijo = (on) => on && encendidos <= 1 && hueco.originales.length > 0;
+  const fijo = (on) => on && encendidos <= 1 && hueco.originales.length > 0 && !hueco.apagable;
   const esVideo = hueco.tipo === "escena";
   return (
     <div style={tarjeta}>
