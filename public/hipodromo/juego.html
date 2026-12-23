@@ -756,13 +756,18 @@ function update(dt){
     default:P.phase+=dt*1.2;
   }
 }
+/* el mismo jingle de la conexión; mientras suena cuenta como voz: la grada baja y el juego espera a que acabe */
+function sonarJingle(){
+  const b=piezaPropia('jingle',true)||NARR.loc_con_jingle;if(!b||!AC||AC.state!=='running'||silencio)return false;
+  callarLocutor();const s=AC.createBufferSource(),g=AC.createGain(),t=AC.currentTime+.05;s.buffer=b;g.gain.value=.8;s.connect(g);g.connect(AC.destination);s.start(t);vozFuentes.push(s);vozFin=t+b.duration;return true;
+}
 function updateEspecial(dt){
   const e=esp;P.phase+=dt*1.2;
   if(e.t==='regalo'){
     /* 1) el locutor canta la casilla, 2) vídeo con el jingle, 3) el premio en pantalla */
     if(!e.vid){
       if(stT>.3&&!e.loc){e.loc=true;if(e.mitad){jaleo(.16,3);confeti();setMsg('¡PREMIO DE LA MITAD!','#e2b33c',2.4,70)}else{decirAntes('regalo',yo())||locutor('regalo');setMsg('¡REGALO!','#e2b33c',1.6,74)}}
-      if((stT>(e.mitad?2.4:.8)&&!hablando())||stT>9){e.vid=true;e.ini=stT;callarLocutor();abrirVideo(REGALO);volPublico(0)}
+      if((stT>(e.mitad?2.4:.8)&&!hablando())||stT>9){e.vid=true;e.ini=stT;callarLocutor();abrirVideo(REGALO);volPublico(0);if(vid.getAttribute('src')===REGALO.video&&sonarJingle()){vid.muted=true;e.jin=true}}
       return;
     }
     if(!e.visto){
@@ -771,13 +776,13 @@ function updateEspecial(dt){
     }
     const t=stT-e.t0,sube=e.clase==='avance',hasta=e.a!=null&&sube?e.a:e.pos+(sube?e.valor:0),largo=e.clase==='premio'?5:2.4;
     if(!e.dicho){e.dicho=true;if(e.clase==='premio'){e.tarjeta=true;setMsg('¡RECÓGELO CON TU PEDIDO!','#7dff8f',4.8,44)}else setMsg(txtRegalo(e),'#7dff8f',2.4,64);
-      if(e.clase==='tirada'&&!e.prueba&&!TV)tiradas+=e.valor;if(!e.mitad)comentar('regalo')}
+      if(e.clase==='tirada'&&!e.prueba&&!TV)tiradas+=e.valor;if(!e.mitad&&!e.jin)comentar('regalo')}
     if(sube&&t>.4){
       const fin=hasta*UNIT;P.pose=P.wx<fin?'gallop':'stand';P.phase+=dt*(P.wx<fin?15:1.2);P.wx=Math.min(P.wx+GALOPE*1.3*dt,fin);
       /* si hay un seto en medio, lo salta */
       const s=SETOS.find(q=>XSETO(q)+ATERRIZA>P.wx),j=s!==undefined&&XSETO(s)<fin?(P.wx-XSETO(s)+DESPEGUE)/(DESPEGUE+ATERRIZA):-1;
       if(j>0&&j<1){P.pose='jump';P.jt=j;P.y=-(sprOK()?100:135)*4*j*(1-j)}else P.y=0}
-    if(t>largo&&(!hablando()||t>14)&&(!sube||P.wx>=hasta*UNIT)){if(e.prueba)finVillano();else if(TV)siguienteEvento();else cerrarTirada(hasta)}
+    if(t>largo&&(!hablando()||t>(e.jin?40:14))&&(!sube||P.wx>=hasta*UNIT)){if(e.prueba)finVillano();else if(TV)siguienteEvento();else cerrarTirada(hasta)}
   }else updateVillano(dt);
 }
 /* ---------- escenas de villanos y héroes ---------- */

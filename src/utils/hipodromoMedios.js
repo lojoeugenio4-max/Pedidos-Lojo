@@ -108,7 +108,7 @@ export const GRUPOS_CONEXION = [
   {
     titulo: "📡 La conexión, por orden",
     huecos: [
-      pieza("jingle", "1. El jingle", "Suena primero y sin efecto de megafonía.", [["Ven a Cash Lojo que te va a gustar… (el del regalo)", "/hipodromo/con_jingle.mp3"]]),
+      pieza("jingle", "1. El jingle", "Suena al empezar la conexión y también, entero, cada vez que se abre un regalo.", [["Ven a Cash Lojo, que te va a gustar. Llena tu carro, llena tu hogar…", "/hipodromo/con_jingle.mp3"]]),
       pieza("entrada", "2. La entrada", "«Y ahora conectamos con el Grand National de Cash Lojo, para ver cómo va la carrera.»", [["¡Muy buenas a todos y bienvenidos al hipódromo de Cash Lojo! (provisional)", "/hipodromo/con_entrada.mp3"]]),
       pieza("diez", "3. Del 6º al 10º", "Los cinco primeros ya se dicen solos. Este audio suena después, y detrás el juego dice los nombres del sexto al décimo. Hasta que lo subas, esos cinco solo salen en pantalla."),
       pieza("explicacion", "4. Cómo se juega y los regalos", "Un solo audio con todo: el pedido, el dado, el botón rojo en el seto y las casillas de regalo, en ese orden, para que cuadre con lo que se ve.", [
