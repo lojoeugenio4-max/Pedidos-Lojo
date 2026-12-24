@@ -150,7 +150,7 @@ export default function Hipodromo() {
     <div>
       <h3 style={titulo}>🏇 Grand National Lojo (Hipódromo)</h3>
       <p style={texto}>
-        Todos los clientes corren a la vez: 2 vueltas de 80 casillas y 30 setos. Gana el primero que cruza la meta. El dado sale
+        Todos los clientes corren a la vez: 2 vueltas de 120 casillas y 46 setos. Gana el primero que cruza la meta. El dado sale
         solo en la TV grande y el cliente pulsa el botón rojo (tecla Espacio) solo para saltar los setos.
       </p>
 

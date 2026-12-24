@@ -109,7 +109,7 @@ body.tv #avisoSpeaker.arriba{font-size:min(2.8vw,5vh)}
     <section class="caja">
       <h2>Cómo se juega</h2>
       <ul class="reglas">
-        <li>Corren <b>todos los clientes a la vez</b>: 2 vueltas al óvalo y <b>30 setos</b>, como el Grand National.</li>
+        <li>Corren <b>todos los clientes a la vez</b>: 2 vueltas al óvalo y <b>46 setos</b>, como en el Grand National.</li>
         <li>El <b>dado (1 a 6)</b> sale solo: el caballo avanza esas <b>casillas</b> por el camino amarillo.</li>
         <li>El <b>BOTÓN ROJO</b> solo se pulsa <b>para saltar los setos</b>. En el ordenador es la tecla <kbd>ESPACIO</kbd>.</li>
         <li>Los setos están <b>entre dos casillas</b>. Si el dado te hace pasar uno, el caballo <b>se para</b> en la casilla de antes y manda la barra: <b>verde</b> salto limpio (sigues hasta completar el dado), <b>amarillo</b> tropiezo (te quedas en la primera casilla tras el seto), <b>rojo</b> caída (retrocedes).</li>
@@ -173,12 +173,12 @@ const W=1280,H=720,UNIT=480,GROUND=598,HX=400;
 const DESPEGUE=175,ATERRIZA=175;   /* píxeles antes y después del seto */
 /* el seto está ENTRE la casilla s-1 y la casilla s: no ocupa casilla */
 const XSETO=s=>s*UNIT-UNIT/2;
-const VUELTA=80,META=160;
+const VUELTA=120,META=240,VALLAS=VUELTA/5-1;   /* 23 vallas por vuelta, una cada 5 casillas */
 const SETOS=[];for(let k=5;k<VUELTA;k+=5)SETOS.push(k);for(let k=VUELTA+5;k<META;k+=5)SETOS.push(k);
-const NOMBRES=['Primer seto','Westhead','Zanja abierta','Seto 4','Seto 5',"Becher's Brook",'Foinavon','Canal Turn',"Valentine's",'Seto 10','Zanja abierta 2','Seto 12','Seto 13','Seto 14','The Chair'];
-const DUROS={6:1,8:1,15:1};
-const valla=s=>((s%VUELTA)/5);               // 1..15: valla física del óvalo
-const salto=s=>SETOS.indexOf(s)+1;            // 1..30: número de salto
+const NOMBRES=['Primer seto','Westhead','Zanja abierta','Seto 4','Seto 5',"Becher's Brook",'Foinavon','Canal Turn',"Valentine's",'Seto 10','Zanja abierta 2','Seto 12','Seto 13','Seto 14','The Chair','Seto 16','Seto 17','Seto 18','Seto 19','Seto 20','Seto 21','Seto 22','Última valla'];
+const DUROS={6:1,8:1,15:1,21:1};
+const valla=s=>((s%VUELTA)/5);               // 1..23: valla física del óvalo
+const salto=s=>SETOS.indexOf(s)+1;            // 1..46: número de salto
 const FD='"Racing Sans One", Impact, sans-serif', FC='"Barlow Condensed", "Arial Narrow", sans-serif';
 const SPR={},HJ={};let sprN=0;
 for(const k of ['galope','galope_chaquetilla','galope_casco','salto','salto_chaquetilla','salto_casco','parado','parado_chaquetilla','parado_casco','tropiezo','tropiezo_chaquetilla','tropiezo_casco','caida','caida_chaquetilla','caida_casco','victoria','victoria_chaquetilla','victoria_casco']){const im=new Image();im.onload=()=>{sprN++};im.src=k+'.png';SPR[k]=im}
@@ -221,7 +221,7 @@ const ESCENAS={
   ria:{v:'tacano',titulo:'La Ría',txt:'Tira de la palanca y abre una ría detrás del seto',heroes:['valen','joaqui'],video:'esc_ria.mp4',sonido:true},
   red:{v:'tacano',titulo:'La Red',txt:'Corta la cuerda y te cae una red encima',heroes:['joaqui'],loc:['tacano'],video:''},
   grada:{v:'tacano',titulo:'Los aspersores',txt:'Aprieta el botón, saltan los aspersores y patinas en el barro',heroes:['elias_pista'],pierde:['elias_pierde'],video:'esc_aspersores.mp4',sonido:true},
-  lon:{v:'lon',titulo:'El susto',txt:'Se planta delante y asusta a tu caballo',heroes:['mijita_lon'],video:'esc_lon.mp4',sonido:true},
+  lon:{v:'lon',titulo:'El susto',txt:'Se planta delante y asusta a tu caballo',heroes:['mijita_lon'],video:'esc_lon.mp4?v=2',sonido:true},
   elias:{v:'elias',titulo:'El seto que sube',txt:'Quería bajarte el seto… ¡y lo ha subido!',heroes:['mijita'],video:'esc_elias.mp4',sonido:true},
   elias_pierde:{v:'tacano',titulo:'Gana a Elías',txt:'Elías lo intenta, pero el agua puede con él',video:'esc_tacano_gana2.mp4',sonido:true},
   zanahoria:{heroe:'JOSE LUIS Y RAFA',v:'ogro',titulo:'La zanahoria',txt:'Sacan una zanahoria y el Melón se olvida de ti',video:'esc_zanahoria.mp4',sonido:true},
@@ -235,8 +235,9 @@ const ESCENAS={
 for(const k in ESCENAS)ESCENAS[k].id=k;
 const REGALO={id:'regalo',video:'esc_regalo.mp4',sonido:true};
 let CAIDA=3,SIN_CAIDAS=false,APAGADAS=[],NIVELES=null;
-let ESP={13:{t:'regalo'},24:{t:'villano',v:'ogro'},33:{t:'regalo'},43:{t:'villano',v:'tacano'},49:{t:'villano',v:'elias'},58:{t:'regalo'},69:{t:'villano',v:'lon'},
-           88:{t:'regalo'},104:{t:'villano',v:'ogro'},113:{t:'regalo'},123:{t:'villano',v:'tacano'},129:{t:'villano',v:'elias'},138:{t:'regalo'},149:{t:'villano',v:'lon'}};
+let ESP={13:{t:'regalo'},24:{t:'villano',v:'ogro'},33:{t:'regalo'},43:{t:'villano',v:'tacano'},53:{t:'regalo'},62:{t:'villano',v:'elias'},81:{t:'villano',v:'lon'},
+           88:{t:'regalo'},101:{t:'villano',v:'ogro'},109:{t:'regalo'},118:{t:'villano',v:'tacano'},128:{t:'regalo'},138:{t:'villano',v:'elias'},147:{t:'regalo'},157:{t:'villano',v:'lon'},
+           174:{t:'villano',v:'ogro'},184:{t:'regalo'},193:{t:'villano',v:'tacano'},212:{t:'villano',v:'elias'},221:{t:'regalo'},229:{t:'villano',v:'lon'}};
 const PREMIOS=[{clase:'tirada',valor:1},{clase:'avance',valor:3},{clase:'premio',valor:1,txt:'PREMIO SORPRESA'}];
 const txtRegalo=e=>e.clase==='tirada'?'+'+e.valor+(e.valor===1?' TIRADA':' TIRADAS'):e.clase==='avance'?'+'+e.valor+(e.valor===1?' CASILLA':' CASILLAS'):(e.txt||'PREMIO SORPRESA').toUpperCase();
 const vivas=a=>(a||[]).filter(k=>!APAGADAS.includes(k));
@@ -383,12 +384,13 @@ const TROZOS={
   antes:{melon:[3,.07,5.45,3.19],ria:[3,5.98,11.77,10.0],grada:[3,12.43,19.14,17.1],lon:[3,19.68,24.49,21.71],elias:[3,25.09,29.68,28.08],regalo:[3,30.33,35.61,34.36]},
   despues:{melon:[4,.05,11.08],ria:[4,11.64,20.36],grada:[4,21.09,30.59],elias_pierde:[4,31.18,42.39],lon:[4,43.03,52.95],elias:[4,53.67,62.93],
     zanahoria:[4,63.6,72.11],valen:[4,72.62,82.45],joaqui:[4,82.79,92.18],mijita:[4,92.69,101.85],mijita_lon:[4,102.49,110.86],elias_pista:[4,111.44,121.66],regalo:[4,121.97,130.32]},
+  atras:[[6,.07,1.48],[6,1.92,3.77],[6,4.17,6.11],[6,6.52,8.5],[6,8.93,10.88],[6,11.3,13.23],[6,13.66,15.55],[6,15.94,17.83]],   /* «¡Retrocede n casillas!» */
   recuerdo:{ogro:[4,130.88,137.44],tacano:[4,138.11,145.02],lon:[4,145.59,150.68],heroe:[4,151.27,155.71]},
   recta:[[5,.13,7.31],[5,7.72,9.78],[5,10.13,14.09],[5,14.53,17.53]],
-  gana:[[5,17.88,22.12,20.95],[5,22.56,29.65],[5,29.99,31.65],[5,32.28,42.4]]};
+  gana:[[5,17.88,22.12,20.95],[5,22.56,23.72],[5,29.99,31.65],[5,32.28,42.4]]};
 for(const k of ['jingle','entrada','pedido','dado','seto','regalos'])PRE['loc_con_'+k]=fetch('con_'+k+'.mp3').then(r=>r.arrayBuffer());
 for(const k of ['grada','galope','caballo','ay'])PRE['son_'+k]=fetch('son_'+k+'.mp3').then(r=>r.arrayBuffer());
-for(const g of [2,3,4,5])PRE['sp_'+g]=fetch('sp_'+g+'.mp3').then(r=>r.arrayBuffer());
+for(const g of [2,3,4,5,6])PRE['sp_'+g]=fetch('sp_'+g+'.mp3').then(r=>r.arrayBuffer());
 const cortes={};
 /* sinNombre: usa el corte que acaba antes de «…a por» */
 function trozo(t,sinNombre){
@@ -400,7 +402,8 @@ function trozo(t,sinNombre){
 const nombreBuf=r=>r&&(NOMBRE_BUF[r.id]||NARR[NOMBRE_KEY[r.id]])||null;
 /* dice un trozo y, si el cliente tiene nombre grabado, lo añade detrás */
 function decirCon(t,r){const n=nombreBuf(r),b=trozo(t,!n);return !!b&&decir([b,n],true)}
-function comentar(id){const p=frasePropia('despues:'+id,yo());if(p)return decir(p,true);const t=TROZOS.despues[id],b=t&&trozo(t);return !!b&&decir([b],true)}
+const retrocede=n=>{const t=TROZOS.atras[n-1];return t?trozo(t):null};
+function comentar(id,antes){const p=frasePropia('despues:'+id,yo());if(p)return decir([antes,...p],true);const t=TROZOS.despues[id],b=t&&trozo(t);return decir([antes,b],true)}
 let vozFuentes=[];
 const hablando=()=>!!(AC&&AC.state==='running'&&!silencio&&AC.currentTime<vozFin);
 function iniciarAudio(){
@@ -749,7 +752,7 @@ function update(dt){
       break;
     case 'llegada':
       if(ganador.player){P.pose='gallop';P.phase+=dt*15}
-      if((stT>1.2&&!hablando())||stT>9){state='metaVideo';stT=0;callarLocutor();abrirVideo(META_VIDEO);vid.volume=.45;volPublico(0);const b=trozo(TROZOS.gana[1]);if(b)decir([b],true)}
+      if((stT>1.2&&!hablando())||stT>9){state='metaVideo';stT=0;callarLocutor();abrirVideo(META_VIDEO);vid.volume=.45;volPublico(0);const q=frasePropia('gana',ganador),b=trozo(TROZOS.gana[1]);if(q)decir(q,true);else if(b)decir([b,trozo([5,26.6,29.66])],true)}
       break;
     case 'metaVideo':if(finVideo(stT))celebrar();break;
     case 'victoria':P.vt=stT;if(TV&&stT>14)mandarFin();if(Math.floor(stT/2.2)!==Math.floor((stT-dt)/2.2))confeti();break;
@@ -825,7 +828,7 @@ function updateVillano(dt){
       if(fin){cerrarVideo();volPublico(.045)}
     }else fin=(t>3.2&&!hablando())||t>9;
     if(!fin)return;
-    const sid=e.lista[e.i],ultima=e.i===e.lista.length-1;visto[S.heroe?'heroe':S.v]=true;if(ultima&&S.video)comentar(sid);
+    const sid=e.lista[e.i],ultima=e.i===e.lista.length-1;visto[S.heroe?'heroe':S.v]=true;const nc=S.heroe?null:retrocede(e.vil.n);if(ultima&&S.video)comentar(sid,nc);else if(nc)decir([nc],true);
     if(S.heroe){
       setMsg('¡SALVADO! NO PIERDES CASILLAS','#7dff8f',1.8,50);
       fase(S.despues?'vuelve':'salvado');
@@ -833,7 +836,7 @@ function updateVillano(dt){
   }else if(e.fase==='atras'){
     if(P.wx>atras*UNIT){P.pose='gallop';P.phase-=dt*10;P.rot=-.12;P.wx=Math.max(P.wx-UNIT*e.vil.n*dt/.9,atras*UNIT)}
     else{P.rot=0;P.pose='stand'}
-    if(t>1.5&&(!hablando()||t>16)){P.rot=0;if(e.i<e.lista.length-1){e.i++;fase('escena')}else finVillano(atras)}
+    if(t>1.5&&(!hablando()||t>20)){P.rot=0;if(e.i<e.lista.length-1){e.i++;fase('escena')}else finVillano(atras)}
   }else if(e.fase==='vuelve'){
     const meta=e.pos*UNIT;
     if(P.wx<meta){P.pose='gallop';P.phase+=dt*15;P.wx=Math.min(P.wx+GALOPE*2.2*dt,meta)}
@@ -1181,7 +1184,7 @@ function drawTrack(G,big){
   const f0=ovalAt(G,0,G.Rin),f1=ovalAt(G,0,G.R),n=big?8:4,cw=big?7:3;
   for(let k=0;k<n;k++)for(let c=0;c<2;c++){ctx.fillStyle=(k+c)%2?'#111':'#fff';ctx.fillRect(f0[0]-cw+c*cw,f0[1]+k*(f1[1]-f0[1])/n,cw,(f1[1]-f0[1])/n+.5)}
   if(big){ctx.fillStyle='#c8322f';ctx.fillRect(f1[0]+12,f1[1]-4,7,30);ctx.beginPath();ctx.arc(f1[0]+15.5,f1[1]+30,9,0,7);ctx.fill();
-    ctx.fillStyle='#f3efe2';ctx.font='600 15px '+FC;ctx.textAlign='right';ctx.textBaseline='middle';ctx.fillText('SALIDA · META',f1[0]+2,f1[1]+30)}
+    ctx.fillStyle='#f3efe2';ctx.font='600 15px '+FC;ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText('META',f1[0]+28,f1[1]+31)}
   /* regalos y villanos (junto al rail interior) */
   for(const k in ESP){const e=ESP[k],q=ovalAt(G,fracDe(+k),G.Rin-(big?9:6)),rad=big?9:3.2;
     if(e.t==='regalo'){ctx.fillStyle='#c8322f';ctx.fillRect(q[0]-rad,q[1]-rad,rad*2,rad*2);ctx.fillStyle='#e2b33c';ctx.fillRect(q[0]-rad*.22,q[1]-rad,rad*.44,rad*2);ctx.fillRect(q[0]-rad,q[1]-rad*.22,rad*2,rad*.44)}
@@ -1189,7 +1192,7 @@ function drawTrack(G,big){
   }
   /* setos (cada valla se salta dos veces) */
   const prox=yo()===FANTASMA?undefined:proxSeto(yo()),vprox=prox?valla(prox):0;
-  for(let v=1;v<=15;v++){
+  for(let v=1;v<=VALLAS;v++){
     const fr=(v*5-.5)/VUELTA,p1=ovalAt(G,fr,G.Rin+(big?5:2)),p2=ovalAt(G,fr,G.R-(big?5:2));
     ctx.lineCap='round';ctx.strokeStyle=DUROS[v]?'#173d22':'#1f4a2a';ctx.lineWidth=big?13:5;ctx.beginPath();ctx.moveTo(p1[0],p1[1]);ctx.lineTo(p2[0],p2[1]);ctx.stroke();
     ctx.strokeStyle=DUROS[v]?'#2b6a34':'#3d8a43';ctx.lineWidth=big?7:3;ctx.stroke();
@@ -1251,7 +1254,7 @@ function drawCircuitScene(){
   ctx.fillStyle='#e2b33c';ctx.font='28px '+FD;ctx.fillText('GRAND NATIONAL LOJO',GB.cx,GB.cy-57);
   const E=(DATOS&&DATOS.edicion)||{},vacio=me===FANTASMA;
   ctx.fillStyle='rgba(8,36,25,.88)';rr(GB.cx-200,GB.cy-44,400,62,12);ctx.fill();
-  ctx.fillStyle='#f3efe2';ctx.font='24px '+FD;ctx.fillText(vacio?(E.estado==='terminada'?'CARRERA TERMINADA':'2 VUELTAS · 30 SETOS'):ps?'TU PRÓXIMO: SETO '+salto(ps):'¡RECTA FINAL!',GB.cx,GB.cy-24);
+  ctx.fillStyle='#f3efe2';ctx.font='24px '+FD;ctx.fillText(vacio?(E.estado==='terminada'?'CARRERA TERMINADA':'2 VUELTAS · '+SETOS.length+' SETOS'):ps?'TU PRÓXIMO: SETO '+salto(ps):'¡RECTA FINAL!',GB.cx,GB.cy-24);
   ctx.fillStyle='#e2b33c';ctx.font='600 16px '+FC;ctx.fillText(vacio?(E.estado==='terminada'?(E.ganador?'GANADOR: '+E.ganador.toUpperCase():''):E.estado==='en_juego'||!TV?'GANA EL PRIMERO QUE CRUZA LA META':'MUY PRONTO EMPIEZA LA CARRERA'):(me.pos>=VUELTA?'2ª VUELTA':'1ª VUELTA')+(ps?'  ·  '+NOMBRES[valla(ps)-1]:''),GB.cx,GB.cy+2);
   /* leyenda (esquina superior izquierda) */
   ctx.textAlign='left';ctx.font='600 14px '+FC;

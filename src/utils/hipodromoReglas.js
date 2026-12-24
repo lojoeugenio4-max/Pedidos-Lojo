@@ -1,9 +1,10 @@
 // GRAND NATIONAL LOJO (hipódromo) · datos comunes del circuito.
-// 160 casillas = 2 vueltas de 80. 30 setos: cada uno está ENTRE dos casillas;
-// la casilla de justo detrás es múltiplo de 5 (5, 10 … 155, menos la 80).
+// 240 casillas = 2 vueltas de 120. 46 setos: cada uno está ENTRE dos casillas;
+// la casilla de justo detrás es múltiplo de 5 (5, 10 … 235, menos la 120).
 
-export const VUELTA = 80;
-export const META = 160;
+export const VUELTA = 120;
+export const META = 240;
+
 export const RUTA_JUEGO = "/hipodromo/juego.html";
 export const CLAVE_PRUEBA = "lojo-hipodromo-prueba";
 

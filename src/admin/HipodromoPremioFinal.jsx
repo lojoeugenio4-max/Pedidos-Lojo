@@ -3,7 +3,7 @@ import { supabase } from "../supabaseClient";
 import LojoPolyArticuloPremio from "./LojoPolyArticuloPremio";
 import { contenedor, tituloSeccion, campo, input, boton, avisoError, avisoOk, ayuda } from "./lojopolyEstilos";
 
-// Premio final: se lo lleva el primer cliente que cruza la meta (casilla 160,
+// Premio final: se lo lleva el primer cliente que cruza la meta (casilla 240,
 // sin número exacto). En ese momento la carrera termina.
 
 export default function HipodromoPremioFinal({ edicion, onGuardado }) {

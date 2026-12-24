@@ -14,7 +14,7 @@ import {
   ayuda,
 } from "./lojopolyEstilos";
 
-// PREMIO DE LA MITAD: cada cliente que llega a la casilla 80 (empieza la 2ª
+// PREMIO DE LA MITAD: cada cliente que llega a la casilla 120 (empieza la 2ª
 // vuelta) se lleva este premio, una sola vez por edición. Con «máximo de
 // veces» se puede limitar cuántos se dan en total (0 = sin límite).
 
@@ -79,7 +79,7 @@ export default function HipodromoPremioMitad({ edicion, onGuardado }) {
 
   return (
     <div style={contenedor}>
-      <h4 style={tituloSeccion}>🚩 Premio de la mitad (al empezar la 2ª vuelta, casilla 80)</h4>
+      <h4 style={tituloSeccion}>🚩 Premio de la mitad (al empezar la 2ª vuelta, casilla 120)</h4>
       {error && <div style={avisoError}>{error}</div>}
       {mensaje && <div style={avisoOk}>{mensaje}</div>}
 

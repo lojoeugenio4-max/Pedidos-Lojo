@@ -23,7 +23,7 @@ export const GRUPOS_ESCENAS = [
       escena("ria", "El Tacaño · La Ría", "esc_ria.mp4"),
       escena("grada", "El Tacaño · Los aspersores", "esc_aspersores.mp4"),
       escena("elias_pierde", "El Tacaño gana a Elías", "esc_tacano_gana2.mp4"),
-      escena("lon", "Loco Lon · El susto", "esc_lon.mp4"),
+      escena("lon", "Loco Lon · El susto", "esc_lon.mp4?v=2"),
       escena("elias", "Elías sube el seto", "esc_elias.mp4"),
     ],
   },
@@ -69,6 +69,7 @@ export const GRUPOS_FRASES = [
       momento("adelanta", "Adelanta puestos", [["[nombre] …adelanta posiciones.", "adelanta_1"], ["¡Adelantamiento! Gana un puesto.", "adelanta_2"]]),
       momento("top10", "Entra en el Top 10", [["[nombre] …entra en el Top 10.", "top10"]]),
       momento("lider", "Se pone líder", [["¡Cambio en cabeza! Ahora lidera… [nombre]", "lider_1"], ["¡Nuevo líder de la carrera!", "lider_2"]]),
+      momento("gana", "Alguien gana la carrera", [["¡Tenemos ganador! …el Grand National de Cash Lojo ya tiene dueño.", corte(5, 22.56, 29.65)]]),
     ],
   },
   {

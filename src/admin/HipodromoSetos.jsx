@@ -57,7 +57,7 @@ export default function HipodromoSetos({ edicion, onGuardado }) {
       <p style={ayuda}>
         Cuanto más rápida la barra y más estrecha la zona verde, más difícil el salto. <strong>Verde</strong>: salto limpio, avanza lo que
         marca el dado. <strong>Amarillo</strong>: tropieza y se queda justo detrás del seto. <strong>Rojo</strong>: se cae y retrocede. En los
-        setos difíciles (6, 8 y 15 de cada vuelta) la zona verde es un 30 % más estrecha.
+        setos difíciles (6, 8, 15 y 21 de cada vuelta) la zona verde es un 30 % más estrecha.
       </p>
       <div style={{ display: "grid", gap: 10 }}>
         {NIVELES_BARRA.map(({ id, nombre }) => {
