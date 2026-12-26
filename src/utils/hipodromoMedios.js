@@ -33,6 +33,7 @@ export const GRUPOS_ESCENAS = [
     huecos: [
       escena("joaqui", "El Joaqui · La ambulancia", "esc_joaqui.mp4"),
       escena("zanahoria", "Jose Luis y Rafa · La zanahoria", "esc_zanahoria.mp4"),
+      escena("goleada", "Jose Luis y Rafa · La goleada", "esc_goleada.mp4"),
       escena("valen", "Valen · El cortacésped", "esc_valen.mp4"),
       escena("elias_pista", "Elías · Agua para el Tacaño", "esc_elias_heroe.mp4"),
       escena("mijita_lon", "El Mijita · Lon por los aires", "esc_mijita_lon.mp4"),
@@ -105,7 +106,9 @@ export const GRUPOS_FRASES = [
       ["regalo", "del regalo", "¡Menuda alegría!…", 121.97, 130.32],
     ].flatMap(([k, t, frase, a, b]) => {
       const m = momento(`despues:${k}`, `Después ${t}`, [[frase, corte(4, a, b)]]);
-      return k === "melon" ? [m, sinGrabar("despues:sandias", "Después de las sandías")] : [m];
+      if (k === "melon") return [m, sinGrabar("despues:sandias", "Después de las sandías")];
+      if (k === "zanahoria") return [m, sinGrabar("despues:goleada", "Después de la goleada")];
+      return [m];
     }),
   },
 ];

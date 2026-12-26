@@ -25,6 +25,7 @@ export const ESCENAS = [
   { id: "grada", tipo: "villano", de: "tacano", texto: "El Tacaño · Los aspersores" },
   { id: "elias_pierde", tipo: "villano", de: "tacano", texto: "El Tacaño gana a Elías" },
   { id: "zanahoria", tipo: "heroe", contra: ["melon"], texto: "Jose Luis y Rafa · La zanahoria (contra el Melón)" },
+  { id: "goleada", tipo: "heroe", contra: ["melon"], texto: "Jose Luis y Rafa · La goleada (se alterna con la zanahoria)" },
   { id: "joaqui", tipo: "heroe", contra: ["melon", "tacano"], texto: "El Joaqui · La ambulancia (contra el Melón y la Ría)" },
   { id: "valen", tipo: "heroe", contra: ["tacano"], texto: "Valen · El cortacésped (contra la Ría)" },
   { id: "elias_pista", tipo: "heroe", contra: ["tacano"], texto: "Elías · Agua para el Tacaño (contra los aspersores)" },

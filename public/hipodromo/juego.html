@@ -218,7 +218,7 @@ const VILLANOS={
    despues:true = el héroe llega cuando el caballo ya ha retrocedido. */
 const ESCENAS={
   melon:{v:'ogro',titulo:'El empujón',txt:'Se pone a tu lado en su poni y te tira del caballo',heroes:['zanahoria','joaqui'],video:'esc_melon.mp4',sonido:true},
-  sandias:{v:'ogro',titulo:'Las sandías',txt:'Suelta un carro de sandías en la pista y tu caballo patina',heroes:['joaqui'],video:'esc_sandias.mp4',sonido:true},
+  sandias:{v:'ogro',titulo:'Las sandías',txt:'Suelta un carro de sandías en la pista y tu caballo patina',heroes:['goleada','joaqui'],video:'esc_sandias.mp4',sonido:true},
   ria:{v:'tacano',titulo:'La Ría',txt:'Tira de la palanca y abre una ría detrás del seto',heroes:['valen','joaqui'],video:'esc_ria.mp4',sonido:true},
   red:{v:'tacano',titulo:'La Red',txt:'Corta la cuerda y te cae una red encima',heroes:['joaqui'],loc:['tacano'],video:''},
   grada:{v:'tacano',titulo:'Los aspersores',txt:'Aprieta el botón, saltan los aspersores y patinas en el barro',heroes:['elias_pista'],pierde:['elias_pierde'],video:'esc_aspersores.mp4',sonido:true},
@@ -226,6 +226,7 @@ const ESCENAS={
   elias:{v:'elias',titulo:'El seto que sube',txt:'Quería bajarte el seto… ¡y lo ha subido!',heroes:['mijita'],video:'esc_elias.mp4',sonido:true},
   elias_pierde:{v:'tacano',titulo:'Gana a Elías',txt:'Elías lo intenta, pero el agua puede con él',video:'esc_tacano_gana2.mp4',sonido:true},
   zanahoria:{heroe:'JOSE LUIS Y RAFA',v:'ogro',titulo:'La zanahoria',txt:'Sacan una zanahoria y el Melón se olvida de ti',video:'esc_zanahoria.mp4',sonido:true},
+  goleada:{heroe:'JOSE LUIS Y RAFA',v:'ogro',titulo:'La goleada',txt:'Le devuelven las sandías al Melón a patadas',video:'esc_goleada.mp4',sonido:true},
   valen:{heroe:'VALEN',v:'tacano',titulo:'El cortacésped',txt:'Tapa el agujero de la trampa con su máquina',video:'esc_valen.mp4',sonido:true},
   joaqui:{heroe:'EL JOAQUI',v:'ogro',titulo:'La ambulancia',txt:'Te recoge y te devuelve a tu casilla',video:'esc_joaqui.mp4',sonido:true,despues:true},
   mijita:{heroe:'EL MIJITA',v:'elias',titulo:'La elevadora',txt:'Levanta el seto y pasas por debajo',video:'esc_mijita.mp4',sonido:true},
@@ -610,7 +611,14 @@ function empezarTirada(t){
 }
 function tirarTV(){dado.min=1;dado.max=6;dado.bono=0;dado.rebufo=false;dado.show=true;dado.puestoAntes=puesto(yo());state='rolling';stT=0;if(salidaDicha)locutor('tirada')}
 /* el servidor solo dice «el Melón»: aquí se alternan sus dos vídeos (el empujón y las sandías).
-   Con la zanahoria no se cambia, porque ese vídeo ya es el del empujón. */
+   Si lo salvan Jose Luis y Rafa (el servidor dice «zanahoria»), se alternan la zanahoria, que es la del
+   empujón, y la goleada, que es la de las sandías. */
+let ultimaJLR=Math.random()<.5?'zanahoria':'goleada';
+function eventoMelon(e){
+  if(e.heroe!=='zanahoria')return{trampa:trampaMelon(e.trampa,e.heroe),heroe:e.heroe||null};
+  const v=vivas(['zanahoria','goleada']);if(v.length)ultimaJLR=v.find(k=>k!==ultimaJLR)||v[0];else ultimaJLR='zanahoria';
+  return{trampa:ultimaJLR==='goleada'?'sandias':'melon',heroe:ultimaJLR};
+}
 let ultimaMelon=Math.random()<.5?'melon':'sandias';
 function trampaMelon(trampa,heroe){
   if(trampa!=='melon'&&trampa||heroe&&!ESCENAS[heroe].despues)return trampa;
@@ -620,7 +628,7 @@ function trampaMelon(trampa,heroe){
 function siguienteEvento(){
   const e=cola.shift();if(!e){cerrarTirada(resuelta.hasta,true);return}
   const pr=e.premio||{},art=pr.articulo||null,txt=pr.texto||(art?(pr.cantidad>1?pr.cantidad+' × ':'')+art.nombre:'');
-  if(e.tipo==='villano'){const v=e.villano==='melon'?'ogro':e.villano;esp={t:'villano',v,pos:e.de,...prepararVillano(v,v==='ogro'?trampaMelon(e.trampa,e.heroe):e.trampa,e.heroe||null)};esp.vil={...VILLANOS[v],n:e.casillas}}
+  if(e.tipo==='villano'){const v=e.villano==='melon'?'ogro':e.villano;const q=v==='ogro'?eventoMelon(e):{trampa:e.trampa,heroe:e.heroe||null};esp={t:'villano',v,pos:e.de,...prepararVillano(v,q.trampa,q.heroe)};esp.vil={...VILLANOS[v],n:e.casillas}}
   else if(e.tipo==='regalo')esp={t:'regalo',pos:e.casilla,clase:e.clase,valor:e.valor,a:e.a,txt,foto:fotoPremio(art)};
   else if(e.tipo==='mitad')esp={t:'regalo',mitad:true,pos:Math.round(P.wx/UNIT),clase:'premio',valor:1,txt,foto:fotoPremio(art)};
   else if(e.tipo==='meta'){actual.pos=META;ganar(actual);return}
