@@ -25,6 +25,7 @@ export const GRUPOS_ESCENAS = [
       escena("grada", "El Tacaño · Los aspersores", "esc_aspersores.mp4"),
       escena("elias_pierde", "El Tacaño gana a Elías", "esc_tacano_gana2.mp4"),
       escena("lon", "Loco Lon · El susto", "esc_lon.mp4?v=2"),
+      escena("alfombra", "Loco Lon · La alfombra", "esc_alfombra.mp4"),
       escena("elias", "Elías sube el seto", "esc_elias.mp4"),
     ],
   },
@@ -84,6 +85,7 @@ export const GRUPOS_FRASES = [
       momento("antes:ria", "Antes de la Ría", [["Mucho movimiento detrás de ese seto…", corte(3, 5.98, 11.77)]]),
       momento("antes:grada", "Antes de los aspersores", [["El Tacaño está en la grada y tiene algo en la mano…", corte(3, 12.43, 19.14)]]),
       momento("antes:lon", "Antes de Loco Lon", [["¡Una sombra negra junto a la pista!…", corte(3, 19.68, 24.49)]]),
+      sinGrabar("antes:alfombra", "Antes de la alfombra"),
       momento("antes:elias", "Antes de Elías y el seto", [["Veo a Elías junto al seto, quiere echar una mano…", corte(3, 25.09, 29.68)]]),
       momento("antes:regalo", "Antes del regalo", [["¡Miren al cielo! ¡Algo muy grande está bajando!…", corte(3, 30.33, 35.61)]]),
     ],
@@ -107,6 +109,7 @@ export const GRUPOS_FRASES = [
     ].flatMap(([k, t, frase, a, b]) => {
       const m = momento(`despues:${k}`, `Después ${t}`, [[frase, corte(4, a, b)]]);
       if (k === "melon") return [m, sinGrabar("despues:sandias", "Después de las sandías")];
+      if (k === "lon") return [m, sinGrabar("despues:alfombra", "Después de la alfombra")];
       if (k === "zanahoria") return [m, sinGrabar("despues:goleada", "Después de la goleada")];
       return [m];
     }),

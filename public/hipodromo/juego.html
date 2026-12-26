@@ -210,7 +210,7 @@ function drawSpriteHorse(o){
 const VILLANOS={
   ogro:{nombre:'EL MELÓN',n:3,salva:.35,col:'#b8862b',trampas:['melon','sandias']},
   tacano:{nombre:'EL TACAÑO',n:4,salva:.35,falla:.35,col:'#5a4a8a',trampas:['ria','grada']/* añadir 'red' cuando tenga vídeo */},
-  lon:{nombre:'LOCO LON',n:8,salva:.35,col:'#8a1f2b',trampas:['lon']},
+  lon:{nombre:'LOCO LON',n:8,salva:.35,col:'#8a1f2b',trampas:['lon','alfombra']},
   elias:{nombre:'ELÍAS',n:3,salva:.35,col:'#c8322f',trampas:['elias'],bueno:true}
 };
 /* Para poner un vídeo: subir el .mp4 y escribir su nombre en video:''.
@@ -223,6 +223,7 @@ const ESCENAS={
   red:{v:'tacano',titulo:'La Red',txt:'Corta la cuerda y te cae una red encima',heroes:['joaqui'],loc:['tacano'],video:''},
   grada:{v:'tacano',titulo:'Los aspersores',txt:'Aprieta el botón, saltan los aspersores y patinas en el barro',heroes:['elias_pista'],pierde:['elias_pierde'],video:'esc_aspersores.mp4',sonido:true},
   lon:{v:'lon',titulo:'El susto',txt:'Se planta delante y asusta a tu caballo',heroes:['mijita_lon'],video:'esc_lon.mp4?v=2',sonido:true},
+  alfombra:{v:'lon',titulo:'La alfombra',txt:'Tira del césped como si fuera una alfombra y te lleva hacia atrás',heroes:[],video:'esc_alfombra.mp4',sonido:true},
   elias:{v:'elias',titulo:'El seto que sube',txt:'Quería bajarte el seto… ¡y lo ha subido!',heroes:['mijita'],video:'esc_elias.mp4',sonido:true},
   elias_pierde:{v:'tacano',titulo:'Gana a Elías',txt:'Elías lo intenta, pero el agua puede con él',video:'esc_tacano_gana2.mp4',sonido:true},
   zanahoria:{heroe:'JOSE LUIS Y RAFA',v:'ogro',titulo:'La zanahoria',txt:'Sacan una zanahoria y el Melón se olvida de ti',video:'esc_zanahoria.mp4',sonido:true},
@@ -625,10 +626,17 @@ function trampaMelon(trampa,heroe){
   const v=vivas(VILLANOS.ogro.trampas);if(!v.length)return trampa;
   return ultimaMelon=v.find(k=>k!==ultimaMelon)||v[0];
 }
+/* Loco Lon: se alternan el susto y la alfombra. Si lo salva el Mijita no se cambia (ese vídeo ya empieza con el susto). */
+let ultimaLon=Math.random()<.5?'lon':'alfombra';
+function eventoLon(e){
+  if(e.heroe)return{trampa:e.trampa,heroe:e.heroe};
+  const v=vivas(VILLANOS.lon.trampas);if(v.length)ultimaLon=v.find(k=>k!==ultimaLon)||v[0];
+  return{trampa:v.length?ultimaLon:e.trampa,heroe:null};
+}
 function siguienteEvento(){
   const e=cola.shift();if(!e){cerrarTirada(resuelta.hasta,true);return}
   const pr=e.premio||{},art=pr.articulo||null,txt=pr.texto||(art?(pr.cantidad>1?pr.cantidad+' × ':'')+art.nombre:'');
-  if(e.tipo==='villano'){const v=e.villano==='melon'?'ogro':e.villano;const q=v==='ogro'?eventoMelon(e):{trampa:e.trampa,heroe:e.heroe||null};esp={t:'villano',v,pos:e.de,...prepararVillano(v,q.trampa,q.heroe)};esp.vil={...VILLANOS[v],n:e.casillas}}
+  if(e.tipo==='villano'){const v=e.villano==='melon'?'ogro':e.villano;const q=v==='ogro'?eventoMelon(e):v==='lon'?eventoLon(e):{trampa:e.trampa,heroe:e.heroe||null};esp={t:'villano',v,pos:e.de,...prepararVillano(v,q.trampa,q.heroe)};esp.vil={...VILLANOS[v],n:e.casillas}}
   else if(e.tipo==='regalo')esp={t:'regalo',pos:e.casilla,clase:e.clase,valor:e.valor,a:e.a,txt,foto:fotoPremio(art)};
   else if(e.tipo==='mitad')esp={t:'regalo',mitad:true,pos:Math.round(P.wx/UNIT),clase:'premio',valor:1,txt,foto:fotoPremio(art)};
   else if(e.tipo==='meta'){actual.pos=META;ganar(actual);return}
