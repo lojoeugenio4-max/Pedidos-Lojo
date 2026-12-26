@@ -6,20 +6,36 @@ import { urlFotoArticulo, input, botonSecundario, botonIcono } from "./lojopolyE
 // de casilla especial). Sirve para la valoración de regalos en el programa
 // de gestión (Admin → 🎁 Regalos → Valoración).
 
+//
+// Aquí salen TODOS los artículos, también los OCULTOS y los desactivados (con
+// su etiqueta): así se puede regalar algo que los clientes no pueden pedir.
+// Elegirlo como regalo no lo hace visible en el catálogo.
+
+// Supabase devuelve como mucho 1000 filas por consulta: se lee por páginas.
+const TAMANO_PAGINA = 1000;
+
+async function leerTodosLosArticulos() {
+  const todos = [];
+  for (let desde = 0; ; desde += TAMANO_PAGINA) {
+    const { data, error } = await supabase
+      .from("articulos")
+      .select("id, codigo, codigo_lojo, nombre, foto, activo, oculto")
+      .order("nombre", { ascending: true })
+      .order("id", { ascending: true })
+      .range(desde, desde + TAMANO_PAGINA - 1);
+    if (error) throw error;
+    todos.push(...(data || []));
+    if (!data || data.length < TAMANO_PAGINA) return todos;
+  }
+}
+
 let articulosPromesa = null;
 function cargarArticulos() {
   if (!articulosPromesa) {
-    articulosPromesa = supabase
-      .from("articulos")
-      .select("id, codigo, nombre, foto, activo")
-      .order("nombre", { ascending: true })
-      .then(({ data, error }) => {
-        if (error) {
-          articulosPromesa = null;
-          throw error;
-        }
-        return data || [];
-      });
+    articulosPromesa = leerTodosLosArticulos().catch((error) => {
+      articulosPromesa = null;
+      throw error;
+    });
   }
   return articulosPromesa;
 }
@@ -55,13 +71,14 @@ export default function LojoPolyArticuloPremio({ idBase, articuloId, cantidad, f
   const resultados = useMemo(() => {
     const palabras = normalizar(busqueda).split(/\s+/).filter(Boolean);
     if (!palabras.length) return [];
-    return articulos
-      .filter((a) => a.activo !== false)
-      .filter((a) => {
-        const t = normalizar(`${a.nombre} ${a.codigo}`);
-        return palabras.every((p) => t.includes(p));
-      })
-      .slice(0, 20);
+    // Si se escribe un código exacto (el normal o el código Lojo), ese artículo sale el primero.
+    const q = palabras.join(" ");
+    const esCodigo = (a) => normalizar(a.codigo) === q || normalizar(a.codigo_lojo) === q;
+    const encontrados = articulos.filter((a) => {
+      const t = normalizar(`${a.nombre} ${a.codigo ?? ""} ${a.codigo_lojo ?? ""}`);
+      return palabras.every((p) => t.includes(p));
+    });
+    return [...encontrados.filter(esCodigo), ...encontrados.filter((a) => !esCodigo(a))].slice(0, 20);
   }, [articulos, busqueda]);
 
   const cant = Number(cantidad ?? 1);
@@ -76,7 +93,8 @@ export default function LojoPolyArticuloPremio({ idBase, articuloId, cantidad, f
             <span style={miniFoto}>{foto ? <img src={foto} alt="" style={fotoImg} /> : "🎁"}</span>
             <span>
               <strong>{actual?.nombre || "Artículo"}</strong>
-              <span style={{ color: "#6b7280" }}> · Cód. {actual?.codigo || "—"}</span>
+              <span style={{ color: "#6b7280" }}> · Cód. {textoCodigo(actual)}</span>
+              <Etiquetas articulo={actual} />
             </span>
           </span>
         ) : (
@@ -145,7 +163,8 @@ export default function LojoPolyArticuloPremio({ idBase, articuloId, cantidad, f
                 }}
               >
                 <strong style={{ color: "#111827" }}>{a.nombre}</strong>
-                <span style={{ color: "#6b7280", fontSize: 12 }}> · Cód. {a.codigo || "—"}</span>
+                <span style={{ color: "#6b7280", fontSize: 12 }}> · Cód. {textoCodigo(a)}</span>
+                <Etiquetas articulo={a} />
               </button>
             ))}
             {busqueda && resultados.length === 0 && <span style={{ fontSize: 13, color: "#6b7280" }}>No hay artículos que coincidan.</span>}
@@ -156,6 +175,24 @@ export default function LojoPolyArticuloPremio({ idBase, articuloId, cantidad, f
   );
 }
 
+function textoCodigo(a) {
+  const codigo = String(a?.codigo ?? "").trim();
+  const lojo = String(a?.codigo_lojo ?? "").trim();
+  if (lojo && lojo !== codigo) return `${codigo || "—"} · Lojo ${lojo}`;
+  return codigo || "—";
+}
+
+function Etiquetas({ articulo }) {
+  if (!articulo) return null;
+  return (
+    <>
+      {articulo.oculto && <span style={{ ...etiqueta, color: "#5b21b6", background: "#ede9fe" }}>🙈 Oculto</span>}
+      {articulo.activo === false && <span style={{ ...etiqueta, color: "#991b1b", background: "#fee2e2" }}>Desactivado</span>}
+    </>
+  );
+}
+
+const etiqueta = { marginLeft: 6, padding: "1px 7px", borderRadius: 999, fontSize: 11, fontWeight: 800, whiteSpace: "nowrap" };
 const pastillaArticulo = { display: "inline-flex", alignItems: "center", gap: 8, padding: "4px 10px 4px 4px", borderRadius: 999, background: "#eef2ff", fontSize: 13 };
 const miniFoto = { width: 28, height: 28, borderRadius: 999, background: "#fff", display: "grid", placeItems: "center", overflow: "hidden", fontSize: 14 };
 const fotoImg = { width: "100%", height: "100%", objectFit: "contain" };
