@@ -20,6 +20,7 @@ export const GRUPOS_ESCENAS = [
     titulo: "😈 Villanos",
     huecos: [
       escena("melon", "El Melón · El empujón", "esc_melon.mp4"),
+      escena("sandias", "El Melón · Las sandías", "esc_sandias.mp4"),
       escena("ria", "El Tacaño · La Ría", "esc_ria.mp4"),
       escena("grada", "El Tacaño · Los aspersores", "esc_aspersores.mp4"),
       escena("elias_pierde", "El Tacaño gana a Elías", "esc_tacano_gana2.mp4"),
@@ -50,6 +51,8 @@ const momento = (clave, titulo, frases) => ({
   originales: frases.map(([texto, ...src], i) => ({ ref: `frase:${clave}:${i}`, texto, src: src.map((s) => (s.startsWith("/") ? s : loc(s))) })),
 });
 const corte = (n, a, b) => `${R}sp_${n}.mp3#t=${a},${b}`;
+// Momento que aún no tiene frase grabada: hasta que se suba una, el locutor no lo comenta.
+const sinGrabar = (clave, titulo) => ({ ...momento(clave, titulo, []), nota: "Esta escena no trae frase original: sube aquí el audio del locutor. Mientras no haya ninguno, en este momento no comenta nada." });
 export const GRUPOS_FRASES = [
   {
     titulo: "🎲 Durante la tirada",
@@ -76,6 +79,7 @@ export const GRUPOS_FRASES = [
     titulo: "🎬 Antes de cada vídeo",
     huecos: [
       momento("antes:melon", "Antes del Melón", [["¡Cuidado, que por detrás se oye un trote muy corto!…", corte(3, 0.07, 5.45)]]),
+      sinGrabar("antes:sandias", "Antes de las sandías"),
       momento("antes:ria", "Antes de la Ría", [["Mucho movimiento detrás de ese seto…", corte(3, 5.98, 11.77)]]),
       momento("antes:grada", "Antes de los aspersores", [["El Tacaño está en la grada y tiene algo en la mano…", corte(3, 12.43, 19.14)]]),
       momento("antes:lon", "Antes de Loco Lon", [["¡Una sombra negra junto a la pista!…", corte(3, 19.68, 24.49)]]),
@@ -99,7 +103,10 @@ export const GRUPOS_FRASES = [
       ["mijita_lon", "del Mijita contra Lon", "¡Loco Lon por los aires!…", 102.49, 110.86],
       ["elias_pista", "de Elías héroe", "¡Qué valiente Elías!…", 111.44, 121.66],
       ["regalo", "del regalo", "¡Menuda alegría!…", 121.97, 130.32],
-    ].map(([k, t, frase, a, b]) => momento(`despues:${k}`, `Después ${t}`, [[frase, corte(4, a, b)]])),
+    ].flatMap(([k, t, frase, a, b]) => {
+      const m = momento(`despues:${k}`, `Después ${t}`, [[frase, corte(4, a, b)]]);
+      return k === "melon" ? [m, sinGrabar("despues:sandias", "Después de las sandías")] : [m];
+    }),
   },
 ];
 

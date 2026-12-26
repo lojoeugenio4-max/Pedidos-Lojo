@@ -208,7 +208,7 @@ function drawSpriteHorse(o){
    En Pedidos-Lojo, n (casillas que retrocede), salva (probabilidad de que un héroe gane) y falla
    (cuando nadie te salva, probabilidad de que un héroe lo intente y pierda) salen del ADMIN. */
 const VILLANOS={
-  ogro:{nombre:'EL MELÓN',n:3,salva:.35,col:'#b8862b',trampas:['melon']},
+  ogro:{nombre:'EL MELÓN',n:3,salva:.35,col:'#b8862b',trampas:['melon','sandias']},
   tacano:{nombre:'EL TACAÑO',n:4,salva:.35,falla:.35,col:'#5a4a8a',trampas:['ria','grada']/* añadir 'red' cuando tenga vídeo */},
   lon:{nombre:'LOCO LON',n:8,salva:.35,col:'#8a1f2b',trampas:['lon']},
   elias:{nombre:'ELÍAS',n:3,salva:.35,col:'#c8322f',trampas:['elias'],bueno:true}
@@ -218,6 +218,7 @@ const VILLANOS={
    despues:true = el héroe llega cuando el caballo ya ha retrocedido. */
 const ESCENAS={
   melon:{v:'ogro',titulo:'El empujón',txt:'Se pone a tu lado en su poni y te tira del caballo',heroes:['zanahoria','joaqui'],video:'esc_melon.mp4',sonido:true},
+  sandias:{v:'ogro',titulo:'Las sandías',txt:'Suelta un carro de sandías en la pista y tu caballo patina',heroes:['joaqui'],video:'esc_sandias.mp4',sonido:true},
   ria:{v:'tacano',titulo:'La Ría',txt:'Tira de la palanca y abre una ría detrás del seto',heroes:['valen','joaqui'],video:'esc_ria.mp4',sonido:true},
   red:{v:'tacano',titulo:'La Red',txt:'Corta la cuerda y te cae una red encima',heroes:['joaqui'],loc:['tacano'],video:''},
   grada:{v:'tacano',titulo:'Los aspersores',txt:'Aprieta el botón, saltan los aspersores y patinas en el barro',heroes:['elias_pista'],pierde:['elias_pierde'],video:'esc_aspersores.mp4',sonido:true},
@@ -268,10 +269,10 @@ const variante=m=>m.con_nombre==='antes'?['N','@'+m.id]:m.con_nombre==='despues'
 /* frase propia para «antes:…», «despues:…» o «reposo»; null = toca la original */
 function frasePropia(mom,r){
   const nb=nombreBuf(r),a=propios('frase',mom).filter(m=>NARR['loc_@'+m.id]&&(m.con_nombre==='no'||nb)).map(variante);
-  if(!a.length)return null;if(!APAGADOS.has('frase:'+mom+':0'))a.push(null);
+  if(!a.length)return null;const [mo,k]=mom.split(':');if((!TROZOS[mo]||TROZOS[mo][k])&&!APAGADOS.has('frase:'+mom+':0'))a.push(null);   /* sin original (p. ej. las sandías) solo suenan las subidas */
   const v=alAzar(a);return v&&v.map(k=>k==='N'?nb:NARR['loc_'+k]);
 }
-function decirAntes(k,r){const p=frasePropia('antes:'+k,r);if(p)return decir(p,true);return decirCon(TROZOS.antes[k],r)}
+function decirAntes(k,r){const p=frasePropia('antes:'+k,r);if(p)return decir(p,true);return !!TROZOS.antes[k]&&decirCon(TROZOS.antes[k],r)}
 function ponerConfig(c){
   if(c.barra_niveles)NIVELES=c.barra_niveles;
   if(+c.caida_casillas>0)CAIDA=+c.caida_casillas;
@@ -608,10 +609,18 @@ function empezarTirada(t){
   else tirarTV();
 }
 function tirarTV(){dado.min=1;dado.max=6;dado.bono=0;dado.rebufo=false;dado.show=true;dado.puestoAntes=puesto(yo());state='rolling';stT=0;if(salidaDicha)locutor('tirada')}
+/* el servidor solo dice «el Melón»: aquí se alternan sus dos vídeos (el empujón y las sandías).
+   Con la zanahoria no se cambia, porque ese vídeo ya es el del empujón. */
+let ultimaMelon=Math.random()<.5?'melon':'sandias';
+function trampaMelon(trampa,heroe){
+  if(trampa!=='melon'&&trampa||heroe&&!ESCENAS[heroe].despues)return trampa;
+  const v=vivas(VILLANOS.ogro.trampas);if(!v.length)return trampa;
+  return ultimaMelon=v.find(k=>k!==ultimaMelon)||v[0];
+}
 function siguienteEvento(){
   const e=cola.shift();if(!e){cerrarTirada(resuelta.hasta,true);return}
   const pr=e.premio||{},art=pr.articulo||null,txt=pr.texto||(art?(pr.cantidad>1?pr.cantidad+' × ':'')+art.nombre:'');
-  if(e.tipo==='villano'){const v=e.villano==='melon'?'ogro':e.villano;esp={t:'villano',v,pos:e.de,...prepararVillano(v,e.trampa,e.heroe||null)};esp.vil={...VILLANOS[v],n:e.casillas}}
+  if(e.tipo==='villano'){const v=e.villano==='melon'?'ogro':e.villano;esp={t:'villano',v,pos:e.de,...prepararVillano(v,v==='ogro'?trampaMelon(e.trampa,e.heroe):e.trampa,e.heroe||null)};esp.vil={...VILLANOS[v],n:e.casillas}}
   else if(e.tipo==='regalo')esp={t:'regalo',pos:e.casilla,clase:e.clase,valor:e.valor,a:e.a,txt,foto:fotoPremio(art)};
   else if(e.tipo==='mitad')esp={t:'regalo',mitad:true,pos:Math.round(P.wx/UNIT),clase:'premio',valor:1,txt,foto:fotoPremio(art)};
   else if(e.tipo==='meta'){actual.pos=META;ganar(actual);return}
@@ -817,7 +826,7 @@ function updateVillano(dt){
   const menos='¡'+e.vil.n+(e.vil.n===1?' CASILLA':' CASILLAS')+' ATRÁS!';
   if(e.fase==='escena'){
     if(!e.on){
-      if(!e.aviso){e.aviso=true;const a=e.trampa==='elias_pierde'?'grada':e.trampa;if(e.i===0&&TROZOS.antes[a]&&t<5)decirAntes(a,yo())}
+      if(!e.aviso){e.aviso=true;const a=e.trampa==='elias_pierde'?'grada':e.trampa;if(e.i===0&&t<5)decirAntes(a,yo())}
       if(S.video&&hablando()&&t<12)return;   /* que el locutor acabe su frase antes del vídeo */
       e.on=true;e.ini=t;
       if(S.video){callarLocutor();abrirVideo(S);volPublico(0)}

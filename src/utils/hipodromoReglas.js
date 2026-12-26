@@ -20,6 +20,7 @@ export const MAX_CASILLAS_POR_VILLANO = 10;
 
 // Vídeos que se pueden apagar en el Admin (mismas claves que en el juego).
 export const ESCENAS = [
+  { id: "sandias", tipo: "villano", de: "melon", texto: "El Melón · Las sandías (se alterna con el empujón)" },
   { id: "ria", tipo: "villano", de: "tacano", texto: "El Tacaño · La Ría" },
   { id: "grada", tipo: "villano", de: "tacano", texto: "El Tacaño · Los aspersores" },
   { id: "elias_pierde", tipo: "villano", de: "tacano", texto: "El Tacaño gana a Elías" },
