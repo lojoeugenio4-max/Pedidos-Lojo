@@ -38,6 +38,7 @@ export const GRUPOS_ESCENAS = [
       escena("valen", "Valen · El cortacésped", "esc_valen.mp4"),
       escena("elias_pista", "Elías · Agua para el Tacaño", "esc_elias_heroe.mp4"),
       escena("mijita_lon", "El Mijita · Lon por los aires", "esc_mijita_lon.mp4"),
+      escena("rollito", "Valen · El rollito", "esc_rollito.mp4"),
       escena("mijita", "El Mijita · La elevadora", "esc_mijita.mp4"),
     ],
   },

@@ -223,7 +223,7 @@ const ESCENAS={
   red:{v:'tacano',titulo:'La Red',txt:'Corta la cuerda y te cae una red encima',heroes:['joaqui'],loc:['tacano'],video:''},
   grada:{v:'tacano',titulo:'Los aspersores',txt:'Aprieta el botón, saltan los aspersores y patinas en el barro',heroes:['elias_pista'],pierde:['elias_pierde'],video:'esc_aspersores.mp4',sonido:true},
   lon:{v:'lon',titulo:'El susto',txt:'Se planta delante y asusta a tu caballo',heroes:['mijita_lon'],video:'esc_lon.mp4?v=2',sonido:true},
-  alfombra:{v:'lon',titulo:'La alfombra',txt:'Tira del césped como si fuera una alfombra y te lleva hacia atrás',heroes:[],video:'esc_alfombra.mp4',sonido:true},
+  alfombra:{v:'lon',titulo:'La alfombra',txt:'Tira del césped como si fuera una alfombra y te lleva hacia atrás',heroes:['rollito'],video:'esc_alfombra.mp4',sonido:true},
   elias:{v:'elias',titulo:'El seto que sube',txt:'Quería bajarte el seto… ¡y lo ha subido!',heroes:['mijita'],video:'esc_elias.mp4',sonido:true},
   elias_pierde:{v:'tacano',titulo:'Gana a Elías',txt:'Elías lo intenta, pero el agua puede con él',video:'esc_tacano_gana2.mp4',sonido:true},
   zanahoria:{heroe:'JOSE LUIS Y RAFA',v:'ogro',titulo:'La zanahoria',txt:'Sacan una zanahoria y el Melón se olvida de ti',video:'esc_zanahoria.mp4',sonido:true},
@@ -232,6 +232,7 @@ const ESCENAS={
   joaqui:{heroe:'EL JOAQUI',v:'ogro',titulo:'La ambulancia',txt:'Te recoge y te devuelve a tu casilla',video:'esc_joaqui.mp4',sonido:true,despues:true},
   mijita:{heroe:'EL MIJITA',v:'elias',titulo:'La elevadora',txt:'Levanta el seto y pasas por debajo',video:'esc_mijita.mp4',sonido:true},
   mijita_lon:{heroe:'EL MIJITA',v:'lon',titulo:'Lon por los aires',txt:'Engancha a Lon por la capa y lo sube con las palas',video:'esc_mijita_lon.mp4',sonido:true},
+  rollito:{heroe:'VALEN',v:'lon',titulo:'El rollito',txt:'Aparca encima de la alfombra y enrolla a Lon en el césped',video:'esc_rollito.mp4',sonido:true},
   elias_pista:{heroe:'ELÍAS',v:'tacano',titulo:'Agua para el Tacaño',txt:'Gira el aspersor, empapa al Tacaño y le estropea el mando',video:'esc_elias_heroe.mp4',sonido:true}
 };
 /* vídeo de las casillas de regalo (con el jingle). El premio lo escribe el juego al acabar. */
@@ -626,9 +627,15 @@ function trampaMelon(trampa,heroe){
   const v=vivas(VILLANOS.ogro.trampas);if(!v.length)return trampa;
   return ultimaMelon=v.find(k=>k!==ultimaMelon)||v[0];
 }
-/* Loco Lon: se alternan el susto y la alfombra. Si lo salva el Mijita no se cambia (ese vídeo ya empieza con el susto). */
+/* Loco Lon: se alternan el susto y la alfombra. Si un héroe salva al cliente (el servidor dice «mijita_lon»),
+   se alternan el Mijita, que es la del susto, y Valen, que es la de la alfombra. */
+let ultimoHeroeLon=Math.random()<.5?'mijita_lon':'rollito';
 let ultimaLon=Math.random()<.5?'lon':'alfombra';
 function eventoLon(e){
+  if(e.heroe==='mijita_lon'){
+    const h=vivas(['mijita_lon','rollito']);ultimoHeroeLon=h.find(k=>k!==ultimoHeroeLon)||h[0]||'mijita_lon';
+    return{trampa:ultimoHeroeLon==='rollito'?'alfombra':'lon',heroe:ultimoHeroeLon};
+  }
   if(e.heroe)return{trampa:e.trampa,heroe:e.heroe};
   const v=vivas(VILLANOS.lon.trampas);if(v.length)ultimaLon=v.find(k=>k!==ultimaLon)||v[0];
   return{trampa:v.length?ultimaLon:e.trampa,heroe:null};

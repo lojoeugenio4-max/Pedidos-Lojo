@@ -31,6 +31,7 @@ export const ESCENAS = [
   { id: "valen", tipo: "heroe", contra: ["tacano"], texto: "Valen · El cortacésped (contra la Ría)" },
   { id: "elias_pista", tipo: "heroe", contra: ["tacano"], texto: "Elías · Agua para el Tacaño (contra los aspersores)" },
   { id: "mijita_lon", tipo: "heroe", contra: ["lon"], texto: "El Mijita · Lon por los aires (contra Loco Lon)" },
+  { id: "rollito", tipo: "heroe", contra: ["lon"], texto: "Valen · El rollito (se alterna con el Mijita)" },
   { id: "mijita", tipo: "heroe", contra: ["elias"], texto: "El Mijita · La elevadora (levanta el seto de Elías)" },
 ];
 const TRAMPAS = {
