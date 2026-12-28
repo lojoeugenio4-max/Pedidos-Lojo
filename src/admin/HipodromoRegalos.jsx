@@ -94,8 +94,10 @@ function Anadir({ edicion, casillas, bloqueada, onHecho }) {
   );
 }
 
-// También la usa el mapa del circuito (HipodromoMapa.jsx).
-export function TarjetaRegalo({ casilla, dados, bloqueada, onGuardado }) {
+// También la usa el mapa del circuito (HipodromoMapa.jsx), que además pasa
+// `onEspejo` para dejar igual la misma casilla de la otra vuelta: recibe lo que
+// se ha guardado (o null si se ha quitado) y devuelve el error, si lo hay.
+export function TarjetaRegalo({ casilla, dados, bloqueada, onGuardado, onEspejo, nota }) {
   const [form, setForm] = useState(casilla);
   const [ocupado, setOcupado] = useState(false);
   const [mensaje, setMensaje] = useState("");
@@ -113,14 +115,16 @@ export function TarjetaRegalo({ casilla, dados, bloqueada, onGuardado }) {
   else if (form.fecha_desde && form.fecha_desde > hoy)
     estado = { texto: `Desde el ${new Date(`${form.fecha_desde}T00:00:00`).toLocaleDateString("es-ES")}`, color: "#92400e", fondo: "#fef3c7" };
 
-  async function hacer(consulta, ok) {
+  async function hacer(consulta, ok, cambios) {
     setMensaje("");
     setError("");
     setOcupado(true);
     const { error: err } = await consulta;
+    const otra = !err && onEspejo ? await onEspejo(cambios) : null;
     setOcupado(false);
     if (err) return setError(`No se ha podido guardar: ${err.message}`);
-    setMensaje(ok);
+    if (otra) setError(`Guardado en una vuelta, pero no en la otra: ${otra}`);
+    else setMensaje(ok);
     onGuardado();
   }
   const tabla = () => supabase.from("hipodromo_casillas_regalo");
@@ -128,22 +132,23 @@ export function TarjetaRegalo({ casilla, dados, bloqueada, onGuardado }) {
   function guardar() {
     // Al cambiar de premio, el contador del nuevo empieza de cero.
     const nuevo = form.clase !== casilla.clase || String(form.articulo_id || "") !== String(casilla.articulo_id || "");
+    const datos = {
+      activa: Boolean(form.activa),
+      clase: form.clase,
+      valor: Math.min(20, Math.max(1, Math.round(Number(form.valor) || 1))),
+      texto: String(form.texto || "").trim() || null,
+      articulo_id: form.articulo_id ? String(form.articulo_id) : null,
+      cantidad: Number(form.cantidad) > 0 ? Number(form.cantidad) : 1,
+      formato: form.formato === "cajas" ? "cajas" : "unidades",
+      maximo,
+      fecha_desde: form.fecha_desde || null,
+    };
     hacer(
       tabla()
-        .update({
-          activa: Boolean(form.activa),
-          clase: form.clase,
-          valor: Math.min(20, Math.max(1, Math.round(Number(form.valor) || 1))),
-          texto: String(form.texto || "").trim() || null,
-          articulo_id: form.articulo_id ? String(form.articulo_id) : null,
-          cantidad: Number(form.cantidad) > 0 ? Number(form.cantidad) : 1,
-          formato: form.formato === "cajas" ? "cajas" : "unidades",
-          maximo,
-          fecha_desde: form.fecha_desde || null,
-          ...(nuevo ? { contador_desde: new Date().toISOString() } : {}),
-        })
+        .update({ ...datos, ...(nuevo ? { contador_desde: new Date().toISOString() } : {}) })
         .eq("id", casilla.id),
-      nuevo && dados > 0 ? "Guardado. Premio nuevo: su contador empieza de cero." : "Guardado."
+      nuevo && dados > 0 ? "Guardado. Premio nuevo: su contador empieza de cero." : "Guardado.",
+      datos
     );
   }
 
@@ -154,7 +159,7 @@ export function TarjetaRegalo({ casilla, dados, bloqueada, onGuardado }) {
         <strong style={{ fontSize: 15 }}>Casilla {nombreCasilla(casilla.casilla)}</strong>
         <span style={{ padding: "3px 10px", borderRadius: 999, fontSize: 12, fontWeight: 800, color: estado.color, background: estado.fondo }}>{estado.texto}</span>
         <span style={{ fontSize: 13, color: "#374151", fontWeight: 700 }}>
-          Dados: {dados} de {maximo}
+          {nota || `Dados: ${dados} de ${maximo}`}
         </span>
       </div>
       {error && <div style={avisoError}>{error}</div>}
@@ -207,7 +212,10 @@ export function TarjetaRegalo({ casilla, dados, bloqueada, onGuardado }) {
             {ocupado ? "Guardando..." : `Guardar casilla ${casilla.casilla}`}
           </button>
           {dados > 0 && (
-            <button type="button" style={botonSecundario} disabled={ocupado} onClick={() => hacer(tabla().update({ contador_desde: new Date().toISOString() }).eq("id", casilla.id), "Contador a cero.")}>
+            <button type="button" style={botonSecundario} disabled={ocupado} onClick={() => {
+                const cero = { contador_desde: new Date().toISOString() };
+                hacer(tabla().update(cero).eq("id", casilla.id), "Contador a cero.", cero);
+              }}>
               ♻️ Empezar de cero con este premio
             </button>
           )}
@@ -215,7 +223,7 @@ export function TarjetaRegalo({ casilla, dados, bloqueada, onGuardado }) {
             type="button"
             style={botonPeligro}
             disabled={ocupado}
-            onClick={() => window.confirm(`¿Quitar la casilla de regalo ${casilla.casilla}? Los premios ya ganados no se borran.`) && hacer(tabla().delete().eq("id", casilla.id), "")}
+            onClick={() => window.confirm(`¿Quitar la casilla de regalo ${casilla.casilla}? Los premios ya ganados no se borran.`) && hacer(tabla().delete().eq("id", casilla.id), "", null)}
           >
             🗑️ Quitar esta casilla
           </button>

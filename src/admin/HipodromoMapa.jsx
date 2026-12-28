@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "../supabaseClient";
 import { TarjetaRegalo } from "./HipodromoRegalos";
-import { MAX_CASILLAS_POR_VILLANO, META, ORDEN_VILLANOS, VILLANOS, VUELTA, nombreCasilla, problemaCasilla } from "../utils/hipodromoReglas";
+import { MAX_CASILLAS_POR_VILLANO, ORDEN_VILLANOS, VILLANOS, VUELTA, problemaCasilla } from "../utils/hipodromoReglas";
 import { contenedor, tituloSeccion, campo, input, boton, botonSecundario, botonPeligro, avisoAtencion, avisoError, avisoOk, ayuda } from "./lojopolyEstilos";
 
-// MAPA DEL CIRCUITO: las 240 casillas numeradas (un óvalo por vuelta) con sus
-// setos. Se pulsa una casilla y ahí mismo se pone, cambia o quita un regalo o
-// un villano. Son los mismos datos que «Villanos y héroes» y «Casillas de regalo».
+// MAPA DEL CIRCUITO: las 120 casillas de la vuelta, numeradas y con sus setos.
+// Las dos vueltas son iguales: lo que se pone en la 43 se pone también en la
+// 163. Por dentro siguen siendo dos casillas (los mismos datos que «Villanos y
+// héroes» y «Casillas de regalo»), así que el servidor y el juego no cambian.
 
 const ANCHO = 1690;
 const ALTO = 600;
@@ -19,6 +20,11 @@ const LARGO = 4 * RECTA + 2 * Math.PI * RADIO;
 const PASO = LARGO / VUELTA;
 const SETOS_DIFICILES = [6, 8, 15, 21];
 const POR_COLUMNA = 8;
+const CAMPOS_REGALO = ["activa", "clase", "valor", "texto", "articulo_id", "cantidad", "formato", "maximo", "fecha_desde"];
+const MAX_POR_VUELTA = Math.floor(MAX_CASILLAS_POR_VILLANO / 2);
+const gemela = (n) => (n > VUELTA ? n - VUELTA : n + VUELTA);
+const datosRegalo = (c) => Object.fromEntries(CAMPOS_REGALO.map((k) => [k, c[k] ?? null]));
+const huella = (d) => (d ? (d.regalo ? JSON.stringify(CAMPOS_REGALO.map((k) => String(d.regalo[k] ?? ""))) : `${d.villano.villano}|${Number(d.villano.prob)}`) : "");
 const EMOJI_CLASE = { premio: "🎁", tirada: "🎲", avance: "🏇" };
 
 // Igual que en la TV: se sale abajo en el centro, hacia la derecha.
@@ -58,7 +64,8 @@ export default function HipodromoMapa({ edicion, onGuardado, onIrA }) {
   const [contador, setContador] = useState({});
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
-  const [vista, setVista] = useState("todo");
+  const [igualando, setIgualando] = useState(false);
+  const [aviso, setAviso] = useState("");
   const [zoom, setZoom] = useState(100);
   const [grande, setGrande] = useState(false);
   const [elegida, setElegida] = useState(null);
@@ -119,17 +126,68 @@ export default function HipodromoMapa({ edicion, onGuardado, onIrA }) {
     return mapa;
   }, [regalos, contador, articulos, edicion.villanos_casillas]);
 
+  // Casillas de la 1ª vuelta cuya gemela de la 2ª no tiene lo mismo.
+  const distintas = useMemo(
+    () => Array.from({ length: VUELTA - 1 }, (_, i) => i + 1).filter((n) => huella(contenido[n]) !== huella(contenido[n + VUELTA])),
+    [contenido]
+  );
+
+  // Copia una vuelta entera en la otra.
+  async function igualar(origen) {
+    const destino = origen === 1 ? 2 : 1;
+    if (!window.confirm(`¿Dejar las dos vueltas como la ${origen}ª? Se quitará lo que haya ahora en la ${destino}ª vuelta. Los premios ya ganados no se borran.`)) return;
+    setIgualando(true);
+    setError("");
+    setAviso("");
+    const fallo = await copiarVuelta(origen);
+    setIgualando(false);
+    if (fallo) setError(`No se han podido igualar del todo: ${fallo}`);
+    else setAviso("Hecho: las dos vueltas son iguales.");
+    await cargar();
+    onGuardado?.();
+  }
+  async function copiarVuelta(origen) {
+    const esOrigen = (n) => n % VUELTA !== 0 && (origen === 1 ? n < VUELTA : n > VUELTA);
+    const esDestino = (n) => n % VUELTA !== 0 && (origen === 1 ? n > VUELTA : n < VUELTA);
+    const tabla = () => supabase.from("hipodromo_casillas_regalo");
+    const [{ data: filas, error: e1 }, { data: ed, error: e2 }] = await Promise.all([
+      tabla().select("*").eq("edicion_id", edicion.id),
+      supabase.from("hipodromo_ediciones").select("villanos_casillas").eq("id", edicion.id).single(),
+    ]);
+    if (e1 || e2) return (e1 || e2).message;
+    const lista = (ed.villanos_casillas || []).map((v) => ({ ...v, casilla: Number(v.casilla) }));
+    const villanos = lista.filter((v) => esOrigen(v.casilla));
+    const demas = ORDEN_VILLANOS.find((v) => villanos.filter((x) => x.villano === v).length > MAX_POR_VUELTA);
+    if (demas) return `${VILLANOS[demas].corto} está en más de ${MAX_POR_VUELTA} casillas de la ${origen}ª vuelta, que es el máximo. Quítalo de alguna y repite.`;
+    const sobran = filas.filter((c) => esDestino(c.casilla) && !filas.some((o) => o.casilla === gemela(c.casilla))).map((c) => c.id);
+    if (sobran.length) {
+      const { error: err } = await tabla().delete().in("id", sobran);
+      if (err) return err.message;
+    }
+    const nueva = [...lista.filter((v) => !esDestino(v.casilla)), ...villanos.map((v) => ({ ...v, casilla: gemela(v.casilla) }))];
+    const { error: errV } = await supabase
+      .from("hipodromo_ediciones")
+      .update({ villanos_casillas: nueva.sort((a, b) => a.casilla - b.casilla), updated_at: new Date().toISOString() })
+      .eq("id", edicion.id);
+    if (errV) return errV.message;
+    for (const c of filas.filter((x) => esOrigen(x.casilla))) {
+      const fallo = await ponerRegaloEn(edicion.id, gemela(c.casilla), datosRegalo(c));
+      if (fallo) return fallo;
+    }
+    return null;
+  }
+
   if (cargando) return <p style={{ color: "#6b7280" }}>Cargando el mapa del circuito...</p>;
 
-  const vueltas = vista === "1" ? [1] : vista === "2" ? [2] : [1, 2];
+  // En el mapa sale lo de la 1ª vuelta (o lo de la 2ª, si solo está ahí).
+  const visible = Object.fromEntries(
+    Array.from({ length: VUELTA }, (_, i) => i + 1)
+      .filter((n) => contenido[n] || (n < VUELTA && contenido[n + VUELTA]))
+      .map((n) => [n, contenido[n] || contenido[n + VUELTA]])
+  );
   const mapa = (
     <>
       <div style={barraMapa}>
-        <Grupo etiqueta="Ver">
-          {[["todo", "Las dos vueltas"], ["1", "1ª vuelta"], ["2", "2ª vuelta"]].map(([id, t]) => (
-            <button key={id} type="button" aria-pressed={vista === id} style={opcion(vista === id)} onClick={() => setVista(id)}>{t}</button>
-          ))}
-        </Grupo>
         <Grupo etiqueta="Tamaño">
           {[100, 150, 200].map((z) => (
             <button key={z} type="button" aria-pressed={zoom === z} style={opcion(zoom === z)} onClick={() => setZoom(z)}>{z} %</button>
@@ -149,10 +207,8 @@ export default function HipodromoMapa({ edicion, onGuardado, onIrA }) {
         <span>⚠️ Regalo que ahora no sale</span>
       </div>
       <div style={{ overflow: "auto", minHeight: 0, borderRadius: 12 }}>
-        <div style={{ width: `${zoom}%`, display: "grid", gap: 12 }}>
-          {vueltas.map((v) => (
-            <Ovalo key={v} vuelta={v} contenido={contenido} mitad={edicion.premio_mitad_activo} elegida={elegida} onElegir={setElegida} />
-          ))}
+        <div style={{ width: `${zoom}%` }}>
+          <Ovalo contenido={visible} distintas={distintas} mitad={edicion.premio_mitad_activo} elegida={elegida} onElegir={setElegida} />
         </div>
       </div>
     </>
@@ -162,18 +218,33 @@ export default function HipodromoMapa({ edicion, onGuardado, onIrA }) {
     <div style={contenedor}>
       <h4 style={tituloSeccion}>🗺️ Mapa del circuito</h4>
       <p style={ayuda}>
-        Pulsa una casilla para poner, cambiar o quitar un regalo o un villano. Lo que hagas aquí es lo mismo que en «Villanos y héroes» y
-        «Casillas de regalo», y se aplica desde la próxima tirada.
+        Pulsa una casilla para poner, cambiar o quitar un regalo o un villano. <strong>Vale para las dos vueltas</strong>: lo que pongas en
+        la 43 sale también en la 163 (43 + 120). Se aplica desde la próxima tirada.
       </p>
       {error && <div style={avisoError}>{error}</div>}
+      {aviso && <div style={avisoOk}>{aviso}</div>}
+      {distintas.length > 0 && !bloqueada && (
+        <div style={{ ...avisoAtencion, display: "grid", gap: 10 }}>
+          <span>
+            Ahora mismo las dos vueltas no son iguales: hay {distintas.length} {distintas.length === 1 ? "casilla distinta" : "casillas distintas"} (borde naranja en
+            el mapa). Elige cuál quieres dejar en las dos.
+          </span>
+          <Diferencias distintas={distintas} contenido={contenido} />
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+            <button type="button" style={boton} disabled={igualando} onClick={() => igualar(1)}>{igualando ? "Igualando..." : "Poner la 1ª vuelta en las dos"}</button>
+            <button type="button" style={{ ...boton, background: "#374151" }} disabled={igualando} onClick={() => igualar(2)}>Poner la 2ª vuelta en las dos</button>
+          </div>
+        </div>
+      )}
       {grande ? <div style={pantalla} role="dialog" aria-label="Mapa del circuito ampliado">{mapa}</div> : mapa}
       {elegida && (
         <Ficha
           key={elegida}
           n={elegida}
           edicion={edicion}
-          dato={contenido[elegida]}
-          dados={contador[elegida] || 0}
+          dato={visible[elegida]}
+          otra={distintas.includes(elegida) ? [contenido[elegida], contenido[elegida + VUELTA]] : null}
+          contador={contador}
           bloqueada={bloqueada}
           onCerrar={() => setElegida(null)}
           onRecargar={cargar}
@@ -185,9 +256,37 @@ export default function HipodromoMapa({ edicion, onGuardado, onIrA }) {
   );
 }
 
-function Ovalo({ vuelta, contenido, mitad, elegida, onElegir }) {
-  const base = (vuelta - 1) * VUELTA;
-  const casillas = Array.from({ length: VUELTA }, (_, i) => base + i + 1);
+// Crea o cambia el regalo de una casilla (y si le cambia el premio, su contador empieza de cero).
+async function ponerRegaloEn(edicionId, casilla, datos) {
+  const tabla = () => supabase.from("hipodromo_casillas_regalo");
+  const { data, error } = await tabla().select("id,clase,articulo_id").eq("edicion_id", edicionId).eq("casilla", casilla);
+  if (error) return error.message;
+  const fila = data?.[0];
+  if (!fila) {
+    const { error: err } = await tabla().insert({ edicion_id: edicionId, casilla, ...datos });
+    return err ? err.message : null;
+  }
+  const nuevo = "clase" in datos && (datos.clase !== fila.clase || String(datos.articulo_id || "") !== String(fila.articulo_id || ""));
+  const { error: err } = await tabla().update({ ...datos, ...(nuevo ? { contador_desde: new Date().toISOString() } : {}) }).eq("id", fila.id);
+  return err ? err.message : null;
+}
+
+const queHay = (d) => (d ? `${d.emoji} ${d.texto}` : "nada");
+function Diferencias({ distintas, contenido }) {
+  return (
+    <details>
+      <summary style={{ cursor: "pointer" }}>Ver las diferencias</summary>
+      <ul style={{ margin: "8px 0 0", paddingLeft: 20, fontWeight: 600 }}>
+        {distintas.map((n) => (
+          <li key={n}>Casilla {n}: en la 1ª, {queHay(contenido[n])} · en la 2ª ({n + VUELTA}), {queHay(contenido[n + VUELTA])}</li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+function Ovalo({ contenido, distintas, mitad, elegida, onElegir }) {
+  const casillas = Array.from({ length: VUELTA }, (_, i) => i + 1);
   const setos = Array.from({ length: 23 }, (_, i) => i + 1);
   const lista = casillas.filter((n) => contenido[n]);
   const columnas = Math.max(1, Math.ceil(lista.length / POR_COLUMNA));
@@ -196,21 +295,21 @@ function Ovalo({ vuelta, contenido, mitad, elegida, onElegir }) {
   const nRegalos = lista.filter((n) => contenido[n].tipo === "regalo").length;
 
   return (
-    <svg viewBox={`0 0 ${ANCHO} ${ALTO}`} style={{ width: "100%", display: "block", borderRadius: 12, fontFamily: "inherit" }} role="group" aria-label={`Circuito, ${vuelta}ª vuelta`}>
+    <svg viewBox={`0 0 ${ANCHO} ${ALTO}`} style={{ width: "100%", display: "block", borderRadius: 12, fontFamily: "inherit" }} role="group" aria-label="Circuito">
       <rect width={ANCHO} height={ALTO} fill="#2d6a34" />
       <path d={estadio(MEDIO + 9)} fill="#24543b" />
       <path d={estadio(-MEDIO - 5)} fill="#0d3324" />
       {casillas.map((n) => {
-        const d = (n - base) * PASO;
+        const d = n * PASO;
         const dato = contenido[n];
-        const especial = n === VUELTA || n === META;
+        const especial = n === VUELTA;
         const usable = !problemaCasilla(n);
         const fondo = dato ? dato.color : especial ? "#fff" : usable ? "#f5c518" : "#b9c4bd";
         // Junto a un seto el número se aparta un poco para que no lo tape.
         const dn = d + (n % VUELTA === 0 ? 0 : n % 5 === 4 && n % VUELTA !== 119 ? -2.5 : n % 5 === 0 ? 2.5 : 0);
         const [tx, ty] = punto(dn, dato || n === VUELTA ? 17 : 0);
         const [ex, ey] = punto(dn, -12);
-        const texto = n === META ? "Meta" : n === VUELTA ? "Premio de la mitad" : dato ? `${dato.texto}${dato.aviso ? ` (${dato.aviso})` : ""}` : usable ? "Libre" : "No se puede usar";
+        const texto = n === VUELTA ? "Premio de la mitad (1ª vuelta) y meta (2ª)" : dato ? `${dato.texto}${dato.aviso ? ` (${dato.aviso})` : ""}` : usable ? "Libre" : "No se puede usar";
         return (
           <g
             key={n}
@@ -225,8 +324,8 @@ function Ovalo({ vuelta, contenido, mitad, elegida, onElegir }) {
             }}
             style={{ cursor: "pointer" }}
           >
-            <title>{`Casilla ${n} · ${texto}`}</title>
-            <polygon points={poligono(d - PASO * 0.47, d + PASO * 0.47, -MEDIO, MEDIO)} fill={fondo} fillOpacity={dato?.aviso ? 0.6 : 1} stroke={elegida === n ? "#fff" : "#1a2e20"} strokeWidth={elegida === n ? 5 : 1.2} />
+            <title>{n === VUELTA ? texto : `Casilla ${n} (y ${n + VUELTA}) · ${texto}`}</title>
+            <polygon points={poligono(d - PASO * 0.47, d + PASO * 0.47, -MEDIO, MEDIO)} fill={fondo} fillOpacity={dato?.aviso ? 0.6 : 1} stroke={elegida === n ? "#fff" : distintas.includes(n) ? "#ff7a00" : "#1a2e20"} strokeWidth={elegida === n ? 5 : distintas.includes(n) ? 4 : 1.2} />
             <text x={tx} y={ty} textAnchor="middle" dominantBaseline="central" fontSize={n > 99 ? 12.5 : 16} fontWeight="800" fill={dato ? "#fff" : usable || especial ? "#3b2a00" : "#4b5b51"}>{n}</text>
             {dato && <text x={ex} y={ey} textAnchor="middle" dominantBaseline="central" fontSize="20">{dato.aviso ? "⚠️" : dato.emoji}</text>}
             {n === VUELTA && <text x={ex} y={ey} textAnchor="middle" dominantBaseline="central" fontSize="20" opacity={mitad ? 1 : 0.4}>🚩</text>}
@@ -243,18 +342,18 @@ function Ovalo({ vuelta, contenido, mitad, elegida, onElegir }) {
             <line x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke="#10301a" strokeWidth="7.5" strokeLinecap="round" />
             <line x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke={dificil ? "#b3261e" : "#4fae57"} strokeWidth="4.5" strokeLinecap="round" />
             <circle cx={nx} cy={ny} r="14" fill={dificil ? "#b3261e" : "#fff"} stroke="#10301a" strokeWidth="1.5" />
-            <text x={nx} y={ny} textAnchor="middle" dominantBaseline="central" fontSize="15" fontWeight="800" fill={dificil ? "#fff" : "#14532d"}>{(vuelta - 1) * 23 + s}</text>
+            <text x={nx} y={ny} textAnchor="middle" dominantBaseline="central" fontSize="15" fontWeight="800" fill={dificil ? "#fff" : "#14532d"}>{s}</text>
           </g>
         );
       })}
       <g pointerEvents="none">
         <polygon points={poligono(PASO / 2 - 2, PASO / 2 + 2, -MEDIO - 6, MEDIO + 10)} fill="#fff" stroke="#111" />
-        <text x={CX + 8} y={CY + RADIO + MEDIO + 27} textAnchor="end" fontSize="17" fontWeight="800" fill="#fff">{vuelta === 1 ? "SALIDA" : "META"}</text>
+        <text x={CX + 8} y={CY + RADIO + MEDIO + 27} textAnchor="end" fontSize="17" fontWeight="800" fill="#fff">SALIDA Y META</text>
         <text x={CX + 20} y={CY + RADIO + MEDIO + 27} fontSize="17" fontWeight="800" fill="#e2b33c">⟶</text>
       </g>
-      <text x={CX} y={CY - 134} textAnchor="middle" fontSize="28" fontWeight="900" fill="#e2b33c">{vuelta}ª VUELTA</text>
+      <text x={CX} y={CY - 134} textAnchor="middle" fontSize="28" fontWeight="900" fill="#e2b33c">LAS DOS VUELTAS</text>
       <text x={CX} y={CY - 104} textAnchor="middle" fontSize="18" fontWeight="600" fill="#cfe0d5">
-        {`${nRegalos} ${nRegalos === 1 ? "regalo" : "regalos"} · ${lista.length - nRegalos} ${lista.length - nRegalos === 1 ? "villano" : "villanos"}`}
+        {distintas.length ? "Se ve lo de las dos juntas, porque aún no son iguales" : `En cada vuelta: ${nRegalos} ${nRegalos === 1 ? "regalo" : "regalos"} y ${lista.length - nRegalos} ${lista.length - nRegalos === 1 ? "villano" : "villanos"}`}
       </text>
       {lista.map((n, i) => {
         const x = CX - (columnas * anchoCol) / 2 + Math.floor(i / POR_COLUMNA) * anchoCol;
@@ -271,13 +370,13 @@ function Ovalo({ vuelta, contenido, mitad, elegida, onElegir }) {
           </g>
         );
       })}
-      {lista.length === 0 && <text x={CX} y={CY + 10} textAnchor="middle" fontSize="20" fill="#cfe0d5">Vuelta vacía: pulsa una casilla amarilla para poner algo</text>}
+      {lista.length === 0 && <text x={CX} y={CY + 10} textAnchor="middle" fontSize="20" fill="#cfe0d5">Circuito vacío: pulsa una casilla amarilla para poner algo</text>}
     </svg>
   );
 }
 
 // Panel lateral (sale en el lado contrario a la casilla, para no taparla): lo que hay en la casilla y lo que se puede hacer.
-function Ficha({ n, edicion, dato, dados, bloqueada, onCerrar, onRecargar, onGuardado, onIrA }) {
+function Ficha({ n, edicion, dato, otra, contador, bloqueada, onCerrar, onRecargar, onGuardado, onIrA }) {
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState("");
   const [mensaje, setMensaje] = useState("");
@@ -299,7 +398,8 @@ function Ficha({ n, edicion, dato, dados, bloqueada, onCerrar, onRecargar, onGua
       .eq("id", edicion.id);
     return err ? err.message : null;
   }
-  const sinEsta = (lista) => lista.filter((v) => Number(v.casilla) !== n);
+  const par = [n, n + VUELTA];
+  const sinEsta = (lista) => lista.filter((v) => !par.includes(Number(v.casilla)));
 
   async function hacer(tarea, ok) {
     setError("");
@@ -313,26 +413,38 @@ function Ficha({ n, edicion, dato, dados, bloqueada, onCerrar, onRecargar, onGua
     onGuardado?.();
   }
 
+  const quitarRegalos = async () => {
+    const { error: err } = await supabase.from("hipodromo_casillas_regalo").delete().eq("edicion_id", edicion.id).in("casilla", par);
+    return err ? err.message : null;
+  };
+  // Pone el villano en las dos vueltas (y quita el regalo que hubiera en una de ellas).
   const ponerVillano = (v, p, ok) =>
     hacer(async () => {
-      const { data: hay, error: errHay } = await supabase.from("hipodromo_casillas_regalo").select("id").eq("edicion_id", edicion.id).eq("casilla", n);
-      if (errHay) return errHay.message;
-      if (hay?.length) return `en la ${n} hay un regalo. Quítalo primero.`;
-      return guardarVillanos((lista) => {
+      const fallo = await guardarVillanos((lista) => {
         const resto = sinEsta(lista);
-        if (resto.filter((x) => x.villano === v).length >= MAX_CASILLAS_POR_VILLANO) return `${VILLANOS[v].corto} ya está en ${MAX_CASILLAS_POR_VILLANO} casillas, que es el máximo.`;
-        return [...resto, { villano: v, casilla: n, prob: Math.min(100, Math.max(0, Number(String(p).replace(",", ".")) || 0)) }];
+        if (resto.filter((x) => x.villano === v).length + 2 > MAX_CASILLAS_POR_VILLANO) return `${VILLANOS[v].corto} ya está en ${MAX_POR_VUELTA} casillas por vuelta, que es el máximo.`;
+        const pct = Math.min(100, Math.max(0, Number(String(p).replace(",", ".")) || 0));
+        return [...resto, ...par.map((casilla) => ({ villano: v, casilla, prob: pct }))];
       });
+      return fallo || quitarRegalos();
     }, ok);
-  const quitarVillano = () => hacer(() => guardarVillanos(sinEsta), "Villano quitado. La casilla queda libre.");
+  const quitarVillano = () => hacer(async () => (await guardarVillanos(sinEsta)) || quitarRegalos(), "Villano quitado de las dos vueltas. La casilla queda libre.");
   const ponerRegalo = () =>
     hacer(async () => {
-      const { data, error: errLeer } = await supabase.from("hipodromo_ediciones").select("villanos_casillas").eq("id", edicion.id).single();
-      if (errLeer) return errLeer.message;
-      if ((data.villanos_casillas || []).some((v) => Number(v.casilla) === n)) return `en la ${n} hay un villano. Quítalo primero.`;
-      const { error: err } = await supabase.from("hipodromo_casillas_regalo").insert({ edicion_id: edicion.id, casilla: n });
-      return err ? err.message : null;
-    }, "Casilla de regalo creada. Ahora elige abajo qué da y guárdala.");
+      const fallo = await guardarVillanos(sinEsta);
+      if (fallo) return fallo;
+      for (const c of par) {
+        const mal = await ponerRegaloEn(edicion.id, c, {});
+        if (mal) return mal;
+      }
+      return null;
+    }, "Casilla de regalo creada en las dos vueltas. Ahora elige abajo qué da y guárdala.");
+  // Al guardar o quitar un regalo, la misma casilla de la otra vuelta queda igual.
+  async function espejo(datos) {
+    if (datos === null) return (await guardarVillanos(sinEsta)) || quitarRegalos();
+    const fallo = await guardarVillanos(sinEsta);
+    return fallo || ponerRegaloEn(edicion.id, gemela(dato.regalo.casilla), datos);
+  }
   const elegirVillano = (v) => {
     setVillano(v);
     const otra = (edicion.villanos_casillas || []).find((c) => c.villano === v);
@@ -345,22 +457,42 @@ function Ficha({ n, edicion, dato, dados, bloqueada, onCerrar, onRecargar, onGua
       <style>{".hip-cajon * { box-sizing: border-box; }"}</style>
       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
         <span style={{ ...circulo, background: dato?.color || "#b8860b" }}>{n}</span>
-        <strong style={{ fontSize: 18, flex: 1, color: "#111827" }}>Casilla {nombreCasilla(n)}</strong>
+        <strong style={{ fontSize: 18, flex: 1, color: "#111827" }}>{n === VUELTA ? "Mitad y meta" : `Casilla ${n} (y ${n + VUELTA})`}</strong>
         <button type="button" style={botonSecundario} onClick={onCerrar}>✕ Cerrar</button>
       </div>
       {error && <div style={avisoError}>{error}</div>}
       {mensaje && <div style={avisoOk}>{mensaje}</div>}
 
-      {n === META ? (
-        <Enlace texto="Aquí está la meta: gana el primero que llega." boton="Ver el premio final" onClick={() => onIrA("final")} />
-      ) : n === VUELTA ? (
+      {otra && (
+        <div style={avisoAtencion}>
+          Las dos vueltas no coinciden aquí. En la 1ª: {queHay(otra[0])}. En la 2ª: {queHay(otra[1])}. Lo que guardes o quites quedará igual en las dos.
+        </div>
+      )}
+
+      {n === VUELTA ? (
+        <>
         <Enlace
           texto={edicion.premio_mitad_activo ? `Premio de la mitad: ${edicion.premio_mitad_texto || "artículo elegido en su pestaña"}.` : "Aquí va el premio de la mitad, que ahora está apagado."}
           boton="Cambiar el premio de la mitad"
           onClick={() => onIrA("mitad")}
         />
+        <Enlace texto="En la 2ª vuelta aquí está la meta: gana el primero que llega." boton="Ver el premio final" onClick={() => onIrA("final")} />
+        </>
       ) : dato?.tipo === "regalo" ? (
-        <TarjetaRegalo casilla={dato.regalo} dados={dados} bloqueada={bloqueada} onGuardado={onRecargar} />
+        <>
+          <TarjetaRegalo
+            casilla={dato.regalo}
+            dados={Math.max(contador[n] || 0, contador[n + VUELTA] || 0)}
+            nota={`Dados: ${contador[n] || 0} en la 1ª vuelta y ${contador[n + VUELTA] || 0} en la 2ª`}
+            bloqueada={bloqueada}
+            onEspejo={espejo}
+            onGuardado={async () => {
+              await onRecargar();
+              onGuardado?.();
+            }}
+          />
+          <p style={ayuda}>El número máximo de veces es <strong>por vuelta</strong>: si pones 5, se puede dar 5 veces en la 1ª y otras 5 en la 2ª.</p>
+        </>
       ) : dato?.tipo === "villano" ? (
         <>
           <label style={campo}>
