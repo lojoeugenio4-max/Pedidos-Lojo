@@ -55,6 +55,7 @@ import {
   construirUrlWhatsapp,
   abrirUrlWhatsapp,
 } from "./utils/whatsappPedido";
+import { obtenerAvisoCaducidadBingo } from "./utils/avisoCaducidadBingo";
 import { calcularVentanaPedido, pedidoEstaExportado } from "./utils/pedidoEdicion";
 import {
   cargarUbicacionesPorArticulo,
@@ -1308,6 +1309,10 @@ export default function App() {
   const [departamentosRuleta, setDepartamentosRuleta] = useState([]);
 
   const t = translations[language];
+  // Aviso "a tu Bingo le quedan X días": solo a clientes con cartón activo.
+  const avisoCaducidadBingo = configuracionBingoCliente
+    ? obtenerAvisoCaducidadBingo(fechaLimiteBingoPropia, language)
+    : null;
 
   useEffect(() => {
     localStorage.setItem(LANGUAGE_STORAGE_KEY, language);
@@ -4915,6 +4920,7 @@ export default function App() {
         Boolean(clienteMes.datos?.empezado) &&
         pedidoSumaClienteMes(itemsPedido) &&
         clienteMesYaPidioHoy,
+      avisoCaducidadBingo: avisoCaducidadBingo?.whatsapp || "",
     });
 
     if (esModificacion) {
@@ -5902,6 +5908,12 @@ export default function App() {
                     <button type="button" onClick={() => setMostrarJuegos(true)} style={styles.bingoButton}>
                       <Grid3X3 size={17} />
                       {t.games}
+                    </button>
+                  )}
+                  {avisoCaducidadBingo && (
+                    <button type="button" onClick={abrirMiBingo} style={styles.avisoCaducidadBingo}>
+                      <strong style={styles.avisoCaducidadBingoTitulo}>⏰ {avisoCaducidadBingo.titulo}</strong>
+                      <span>{avisoCaducidadBingo.detalle}</span>
                     </button>
                   )}
                   {sorteoVisibleParaCliente && sorteoEnDirecto.proximas.length > 0 && (
@@ -9397,6 +9409,26 @@ const styles = {
     marginTop: "6px",
     fontSize: "13px",
     opacity: 0.78,
+  },
+  avisoCaducidadBingo: {
+    display: "grid",
+    gap: "3px",
+    width: "100%",
+    boxSizing: "border-box",
+    border: "2px solid #991b1b",
+    borderRadius: "12px",
+    padding: "10px 12px",
+    background: "#dc2626",
+    color: "#ffffff",
+    fontFamily: "inherit",
+    fontSize: "14px",
+    lineHeight: 1.35,
+    textAlign: "left",
+    cursor: "pointer",
+  },
+  avisoCaducidadBingoTitulo: {
+    fontSize: "16px",
+    fontWeight: "900",
   },
   bingoButton: {
     display: "inline-flex",

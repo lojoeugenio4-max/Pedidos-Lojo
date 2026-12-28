@@ -321,6 +321,7 @@ export function construirTextoPedidoWhatsApp({
   clienteMesPuntos = 0,
   clienteMesActivo = false,
   clienteMesYaHoy = false,
+  avisoCaducidadBingo = "",
 }) {
   const lines = [];
 
@@ -344,6 +345,12 @@ export function construirTextoPedidoWhatsApp({
       clienteMesYaHoy,
     })
   );
+
+  // Aviso de que a su Bingo le quedan menos de 15 días.
+  if (avisoCaducidadBingo) {
+    lines.push(avisoCaducidadBingo);
+    lines.push("");
+  }
 
   lines.push(`*${t.orderSummary}*`);
   lines.push("");
