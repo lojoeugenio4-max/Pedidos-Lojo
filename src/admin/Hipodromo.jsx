@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "../supabaseClient";
 import HipodromoConfiguracion from "./HipodromoConfiguracion";
+import HipodromoMapa from "./HipodromoMapa";
 import HipodromoVillanos from "./HipodromoVillanos";
 import HipodromoMedios from "./HipodromoMedios";
 import HipodromoSetos from "./HipodromoSetos";
@@ -24,6 +25,7 @@ import { CLAVE_PRUEBA, RUTA_JUEGO } from "../utils/hipodromoReglas";
 
 const PESTANAS = [
   { id: "configuracion", titulo: "Configuración y tiradas" },
+  { id: "mapa", titulo: "🗺️ Mapa del circuito" },
   { id: "villanos", titulo: "😈 Villanos y héroes" },
   { id: "setos", titulo: "🌿 Setos y locutor" },
   { id: "medios", titulo: "🎬 Vídeos y audios" },
@@ -213,6 +215,7 @@ export default function Hipodromo() {
       ) : (
         <>
           {pestana === "configuracion" && <HipodromoConfiguracion edicion={edicion} onGuardado={cargar} />}
+          {pestana === "mapa" && edicion && <HipodromoMapa edicion={edicion} onGuardado={cargar} onIrA={setPestana} />}
           {pestana === "villanos" && edicion && <HipodromoVillanos edicion={edicion} onGuardado={cargar} />}
           {pestana === "setos" && edicion && <HipodromoSetos edicion={edicion} onGuardado={cargar} />}
           {pestana === "medios" && <HipodromoMedios />}

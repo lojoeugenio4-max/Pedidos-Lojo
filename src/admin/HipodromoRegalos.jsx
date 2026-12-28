@@ -48,7 +48,7 @@ export default function HipodromoRegalos({ edicion }) {
       </p>
       <Anadir edicion={edicion} casillas={casillas} bloqueada={bloqueada} onHecho={cargar} />
       {casillas.map((c) => (
-        <Tarjeta key={c.id} casilla={c} dados={contador[c.casilla] || 0} bloqueada={bloqueada} onGuardado={cargar} />
+        <TarjetaRegalo key={c.id} casilla={c} dados={contador[c.casilla] || 0} bloqueada={bloqueada} onGuardado={cargar} />
       ))}
     </div>
   );
@@ -94,7 +94,8 @@ function Anadir({ edicion, casillas, bloqueada, onHecho }) {
   );
 }
 
-function Tarjeta({ casilla, dados, bloqueada, onGuardado }) {
+// También la usa el mapa del circuito (HipodromoMapa.jsx).
+export function TarjetaRegalo({ casilla, dados, bloqueada, onGuardado }) {
   const [form, setForm] = useState(casilla);
   const [ocupado, setOcupado] = useState(false);
   const [mensaje, setMensaje] = useState("");
