@@ -332,7 +332,13 @@ function ranking(){return [...racers].sort((a,b)=>b.pos-a.pos||b.limpios-a.limpi
 function puesto(r){return ranking().indexOf(r)+1}
 function lider(){return ranking()[0]}
 /* cuanto más adelante vas, más rápida y más estrecha es la barra */
-function nivelBarra(){const p=puesto(yo()),n=racers.length;
+/* los primeros setos de la carrera son fáciles para todos, vayan en el puesto que vayan (así nadie se atasca en la salida):
+   un poco más que los de detrás. Desde el siguiente, según el puesto. */
+const SETOS_FACILES=4;
+function nivelBarra(s){
+  if(s!==undefined&&salto(s)<=SETOS_FACILES){const q=NIVELES&&NIVELES.perseguidor,v=q?q.velocidad/100:.92,g=q?q.verde/200:.085,y=q?q.amarillo/200:.1;
+    return{n:'FÁCIL',v:v*.85,g:Math.min(.3,g*1.25),y,c:'#7dff8f'}}
+  const p=puesto(yo()),n=racers.length;
   if(NIVELES){const k=p===1?'lider':p<=3?'podio':p<=10?'top10':p<=n/2?'medio':'perseguidor',q=NIVELES[k];
     if(q)return{n:{lider:'LÍDER',podio:'PODIO',top10:'TOP 10',medio:'MEDIO',perseguidor:'PERSEGUIDOR'}[k],v:q.velocidad/100,g:q.verde/200,y:q.amarillo/200,
       c:{lider:'#ff6b5e',podio:'#ff9a52',top10:'#ffd34d',medio:'#f3efe2',perseguidor:'#7dff8f'}[k]}}
@@ -577,7 +583,7 @@ function contarCasilla(){
 }
 function iniciarBarra(){
   const hard=DUROS[plan.v];
-  const nv=nivelBarra();
+  const nv=nivelBarra(plan.s);
   barra={v:0,dir:1,speed:1.25*nv.v,gz:rnd(.32,.68),gw:nv.g*(hard?.7:1),yw:nv.y,locked:false,res:null,mult:nv.v,nivel:nv,flash:0};
   state='aim';stT=0;P.pose='stand';
   if(!ATRAS||porDecir()<1.5)locutor(hard&&Math.random()<.7?'setoduro':'seto',null,!ATRAS);   /* desde atrás se llega antes al seto: no se corta la frase anterior */
