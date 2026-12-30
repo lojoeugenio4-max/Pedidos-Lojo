@@ -90,7 +90,6 @@ export const GRUPOS_FRASES = [
       momento("antes:lon", "Antes de Loco Lon", [["¡Una sombra negra junto a la pista!…", corte(3, 19.68, 24.49)]]),
       sinGrabar("antes:alfombra", "Antes de la alfombra"),
       momento("antes:elias", "Antes de Elías y el seto", [["Veo a Elías junto al seto, quiere echar una mano…", corte(3, 25.09, 29.68)]]),
-      momento("antes:regalo", "Antes del regalo", [["¡Miren al cielo! ¡Algo muy grande está bajando!…", corte(3, 30.33, 35.61)]]),
     ],
   },
   {
@@ -108,7 +107,6 @@ export const GRUPOS_FRASES = [
       ["mijita", "del Mijita y el seto", "¡Arriba el seto!…", 92.69, 101.85],
       ["mijita_lon", "del Mijita contra Lon", "¡Loco Lon por los aires!…", 102.49, 110.86],
       ["elias_pista", "de Elías héroe", "¡Qué valiente Elías!…", 111.44, 121.66],
-      ["regalo", "del regalo", "¡Menuda alegría!…", 121.97, 130.32],
     ].flatMap(([k, t, frase, a, b]) => {
       const m = momento(`despues:${k}`, `Después ${t}`, [[frase, corte(4, a, b)]]);
       if (k === "melon") return [m, sinGrabar("despues:sandias", "Después de las sandías")];
