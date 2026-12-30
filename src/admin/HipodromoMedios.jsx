@@ -1,6 +1,26 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { contenedor, tituloSeccion, campo, campoCheckbox, input, fila, boton, botonSecundario, botonPeligro, avisoError, avisoOk, ayuda } from "./lojopolyEstilos";
-import { GRUPOS_CONEXION, GRUPOS_ESCENAS, GRUPOS_FRASES, GRUPOS_SONIDOS, MAX_MB, MAX_SEGUNDOS_ESCENA, borrarMedio, encender, entrar, hayClave, listarMedios, ponerClave, subirMedio } from "../utils/hipodromoMedios";
+import { contenedor, tituloSeccion, campo, campoCheckbox, input, fila, boton, botonSecundario, botonPeligro, avisoAtencion, avisoError, avisoOk, ayuda } from "./lojopolyEstilos";
+import {
+  GRUPOS_CONEXION,
+  GRUPOS_ESCENAS,
+  GRUPOS_FRASES,
+  GRUPOS_SONIDOS,
+  MAX_MB,
+  MAX_SEGUNDOS_ESCENA,
+  ORIGINALES_VIDEO,
+  borrarMedio,
+  encender,
+  enlaceBorrarGithub,
+  entrar,
+  fechaSubida,
+  hayClave,
+  listarMedios,
+  ponerClave,
+  quitarOriginal,
+  renombrar,
+  sigueEnLaWeb,
+  subirMedio,
+} from "../utils/hipodromoMedios";
 
 // 🎬 Vídeos y audios del hipódromo: cambiar los que hay, añadir versiones que
 // se alternan, las piezas de la conexión y frases del locutor. Con clave
@@ -183,6 +203,8 @@ function Medios({ clave, onClave }) {
         {mensaje && !ocupado && <div style={avisoOk}>{mensaje}</div>}
       </div>
 
+      {vista === "escenas" && datos.quitados.length > 0 && <Quitados {...comun} />}
+
       {grupos.map((g) => (
         <section key={g.titulo} style={{ display: "grid", gap: 10 }}>
           <strong style={{ fontSize: 16, color: "#111827" }}>{g.titulo}</strong>
@@ -195,13 +217,61 @@ function Medios({ clave, onClave }) {
   );
 }
 
-function Hueco({ hueco, clave, datos, hacer, ocupado }) {
+// Originales quitados: el ADMIN no puede borrar archivos de GitHub, así que da el enlace de cada uno.
+function Quitados({ clave, datos, hacer, ocupado }) {
+  const [estan, setEstan] = useState({});
+  const lista = ORIGINALES_VIDEO.filter((o) => datos.quitados.includes(o.ref));
+  const refs = lista.map((o) => o.ref).join();
+  useEffect(() => {
+    let vivo = true;
+    ORIGINALES_VIDEO.filter((o) => refs.split(",").includes(o.ref)).forEach((o) => sigueEnLaWeb(o.src).then((si) => vivo && setEstan((v) => ({ ...v, [o.ref]: si }))));
+    return () => {
+      vivo = false;
+    };
+  }, [refs]);
+  const pendientes = lista.filter((o) => estan[o.ref] !== false);
+  if (!pendientes.length) return null;
+  return (
+    <div style={{ ...avisoAtencion, display: "grid", gap: 8 }}>
+      <span>
+        🧹 Estos originales ya no salen en la TV, pero siguen ocupando sitio en GitHub. Pulsa «Borrar en GitHub» y, en la página que se abre, «Commit changes». Uno a uno.
+      </span>
+      {pendientes.map((o) => (
+        <div key={o.ref} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, color: "#111827" }}>
+          <span style={{ flex: 1, minWidth: 200 }}>
+            {o.titulo} <small style={{ color: "#6b7280" }}>({o.archivo.split("/").pop()})</small>
+          </span>
+          <a href={enlaceBorrarGithub(o.archivo)} target="_blank" rel="noreferrer" style={{ ...botonPeligro, textDecoration: "none" }}>
+            Borrar en GitHub
+          </a>
+          <button type="button" style={botonSecundario} disabled={ocupado} onClick={() => hacer(() => quitarOriginal(clave, o.ref, false), "Original recuperado: está apagado, enciéndelo si lo quieres.")}>
+            ↩ Recuperar
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Hueco({ hueco: huecoEntero, clave, datos, hacer, ocupado }) {
   const [abierto, setAbierto] = useState(false);
+  // Los originales quitados no cuentan para nada.
+  const hueco = { ...huecoEntero, originales: huecoEntero.originales.filter((o) => !datos.quitados.includes(o.ref)) };
+  const sinOriginal = huecoEntero.originales.length > hueco.originales.length;
   const propios = datos.medios.filter((m) => m.tipo === hueco.tipo && m.clave === hueco.clave);
   const encendidos = hueco.originales.filter((o) => !datos.apagados.includes(o.ref)).length + propios.filter((m) => m.activo).length;
   // El último encendido no se puede apagar (si el hueco no tiene original, sí).
-  const fijo = (on) => on && encendidos <= 1 && hueco.originales.length > 0 && !hueco.apagable;
+  const fijo = (on) => on && encendidos <= 1 && huecoEntero.originales.length > 0 && !hueco.apagable;
   const esVideo = hueco.tipo === "escena";
+  const ponerNombre = (ref) => (nombre) => hacer(() => renombrar(clave, ref, nombre), "Nombre cambiado.");
+  const quitar = (o, on) => {
+    if (!propios.some((m) => m.activo)) return window.alert("Primero sube y enciende otro vídeo en esta escena. Si quitas el original, se queda sin ninguno.");
+    if (!window.confirm(`¿Quitar el vídeo original de «${hueco.titulo}»? Dejará de salir en la TV. Después te doy el enlace para borrarlo de GitHub.`)) return undefined;
+    return hacer(async () => {
+      await quitarOriginal(clave, o.ref);
+      if (on) await encender(clave, { ref: o.ref }, false).catch(() => {});
+    }, "Original quitado. Arriba del todo tienes el enlace para borrarlo de GitHub.");
+  };
   return (
     <div style={tarjeta}>
       <button type="button" style={cabecera} aria-expanded={abierto} onClick={() => setAbierto((v) => !v)}>
@@ -216,7 +286,20 @@ function Hueco({ hueco, clave, datos, hacer, ocupado }) {
           {hueco.originales.map((o) => {
             const on = !datos.apagados.includes(o.ref);
             return (
-              <Version key={o.ref} texto={o.texto} etiqueta="Original" src={o.src} esVideo={esVideo} on={on} bloqueado={ocupado || fijo(on)} onCambiar={() => hacer(() => encender(clave, { ref: o.ref }, !on), on ? "Apagado." : "Encendido.")} />
+              <Version
+                key={o.ref}
+                texto={datos.nombres[o.ref] || o.texto}
+                etiqueta="Original"
+                src={o.src}
+                esVideo={esVideo}
+                on={on}
+                ocupado={ocupado}
+                bloqueado={ocupado || fijo(on)}
+                onCambiar={() => hacer(() => encender(clave, { ref: o.ref }, !on), on ? "Apagado." : "Encendido.")}
+                onNombre={esVideo ? ponerNombre(o.ref) : undefined}
+                onBorrar={esVideo ? () => quitar(o, on) : undefined}
+                textoBorrar="🗑️ Quitar original"
+              />
             );
           })}
           {propios.map((m) => (
@@ -224,37 +307,70 @@ function Hueco({ hueco, clave, datos, hacer, ocupado }) {
               key={m.id}
               texto={m.nombre}
               etiqueta={m.con_nombre === "antes" ? "[nombre] + audio" : m.con_nombre === "despues" ? "audio + [nombre]" : "Subido por ti"}
+              detalle={fechaSubida(m.archivo)}
               src={m.url}
               esVideo={esVideo}
               on={m.activo}
+              ocupado={ocupado}
               bloqueado={ocupado || fijo(m.activo)}
               onCambiar={() => hacer(() => encender(clave, { id: m.id }, !m.activo), m.activo ? "Apagado." : "Encendido.")}
-              onBorrar={() => window.confirm(`¿Borrar «${m.nombre}»? No se puede deshacer.`) && hacer(() => borrarMedio(clave, hueco, m.id), "Borrado.")}
+              onNombre={ponerNombre(m.id)}
+              onBorrar={() => {
+                if (sinOriginal && m.activo && encendidos <= 1) return window.alert("Es el único que sale en esta escena y ya no tiene original. Enciende o sube otro antes de borrarlo.");
+                return window.confirm(`¿Borrar «${m.nombre}»? No se puede deshacer.`) && hacer(() => borrarMedio(clave, hueco, m.id), "Borrado.");
+              }}
             />
           ))}
-          <Subir hueco={hueco} ocupado={ocupado} onSubir={(archivo, op) => hacer(() => subirMedio(clave, hueco, archivo, op), op.sustituir ? "Subido: ya sale este en vez del anterior." : "Subido y encendido.")} />
+          <Subir hueco={hueco} hayOtros={hueco.originales.length + propios.length > 0} ocupado={ocupado} onSubir={(archivo, op) => hacer(() => subirMedio(clave, hueco, archivo, op), op.sustituir ? "Subido: ya sale este en vez del anterior." : "Subido y encendido.")} />
         </>
       )}
     </div>
   );
 }
 
-function Version({ texto, etiqueta, src, esVideo, on, bloqueado, onCambiar, onBorrar }) {
+function Version({ texto, etiqueta, detalle, src, esVideo, on, ocupado, bloqueado, onCambiar, onNombre, onBorrar, textoBorrar = "🗑️ Borrar" }) {
   const [ver, setVer] = useState(false);
+  const [editando, setEditando] = useState(null);
+  async function guardarNombre(e) {
+    e.preventDefault();
+    const n = editando.trim();
+    if (!n || n === texto) return setEditando(null);
+    if (await onNombre(n)) setEditando(null);
+  }
   return (
     <div style={{ ...version, opacity: on ? 1 : 0.65 }}>
       <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
         <label style={{ ...campoCheckbox, flex: "0 0 auto" }} title={bloqueado && on ? "Tiene que quedar al menos uno encendido" : undefined}>
           <input type="checkbox" checked={on} disabled={bloqueado} onChange={onCambiar} aria-label={`Encender ${texto}`} />
         </label>
-        <span style={{ flex: 1, minWidth: 180, fontSize: 14, color: "#111827" }}>{texto}</span>
+        {editando === null ? (
+          <span style={{ flex: 1, minWidth: 180, fontSize: 14, color: "#111827", overflowWrap: "anywhere" }}>
+            {texto}
+            {detalle && <small style={{ display: "block", color: "#6b7280" }}>Subido el {detalle}</small>}
+          </span>
+        ) : (
+          <form onSubmit={guardarNombre} style={{ display: "flex", flexWrap: "wrap", gap: 8, flex: 1, minWidth: 240 }}>
+            <input style={{ ...input, flex: 1, width: "auto", minWidth: 160 }} value={editando} maxLength={120} autoFocus aria-label="Nombre nuevo" onChange={(e) => setEditando(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setEditando(null)} />
+            <button type="submit" style={{ ...botonSecundario, background: "#059669", borderColor: "#059669", color: "#fff" }} disabled={ocupado || !editando.trim()}>
+              Guardar
+            </button>
+            <button type="button" style={botonSecundario} onClick={() => setEditando(null)}>
+              Cancelar
+            </button>
+          </form>
+        )}
         <span style={chapa}>{etiqueta}</span>
         <button type="button" style={botonSecundario} onClick={() => setVer((v) => !v)}>
           {ver ? "Cerrar" : esVideo ? "▶ Ver" : "▶ Oír"}
         </button>
+        {onNombre && editando === null && (
+          <button type="button" style={botonSecundario} disabled={ocupado} onClick={() => setEditando(texto)}>
+            ✏️ Cambiar nombre
+          </button>
+        )}
         {onBorrar && (
-          <button type="button" style={botonPeligro} onClick={onBorrar}>
-            🗑️ Borrar
+          <button type="button" style={botonPeligro} disabled={ocupado} onClick={onBorrar}>
+            {textoBorrar}
           </button>
         )}
       </div>
@@ -285,7 +401,7 @@ function Audio({ fuentes }) {
   );
 }
 
-function Subir({ hueco, ocupado, onSubir }) {
+function Subir({ hueco, hayOtros, ocupado, onSubir }) {
   const [archivo, setArchivo] = useState(null);
   const [nombre, setNombre] = useState("");
   const [modo, setModo] = useState("sustituir");
@@ -295,7 +411,7 @@ function Subir({ hueco, ocupado, onSubir }) {
   const id = `hip-subir-${hueco.clave}`;
 
   async function enviar() {
-    const bien = await onSubir(archivo, { nombre: nombre.trim(), conNombre, sustituir: hueco.tipo !== "bloque" && hueco.originales.length > 0 && modo === "sustituir" });
+    const bien = await onSubir(archivo, { nombre: nombre.trim(), conNombre, sustituir: hueco.tipo !== "bloque" && hayOtros && modo === "sustituir" });
     if (!bien) return;
     setArchivo(null);
     setNombre("");
@@ -329,7 +445,7 @@ function Subir({ hueco, ocupado, onSubir }) {
               </label>
             )}
           </div>
-          {hueco.tipo !== "bloque" && hueco.originales.length > 0 && (
+          {hueco.tipo !== "bloque" && hayOtros && (
             <div style={{ display: "flex", flexWrap: "wrap", gap: 16 }}>
               <label style={campoCheckbox}>
                 <input type="radio" name={`${id}-modo`} checked={modo === "sustituir"} onChange={() => setModo("sustituir")} />

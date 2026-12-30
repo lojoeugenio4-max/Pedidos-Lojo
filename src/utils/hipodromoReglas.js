@@ -23,6 +23,7 @@ export const ESCENAS = [
   { id: "sandias", tipo: "villano", de: "melon", texto: "El Melón · Las sandías (se alterna con el empujón)" },
   { id: "ria", tipo: "villano", de: "tacano", texto: "El Tacaño · La Ría" },
   { id: "grada", tipo: "villano", de: "tacano", texto: "El Tacaño · Los aspersores" },
+  { id: "pista", tipo: "villano", de: "tacano", texto: "El Tacaño · La pista que se desvía (se alterna con los aspersores)" },
   { id: "elias_pierde", tipo: "villano", de: "tacano", texto: "El Tacaño gana a Elías" },
   { id: "alfombra", tipo: "villano", de: "lon", texto: "Loco Lon · La alfombra (se alterna con el susto)" },
   { id: "zanahoria", tipo: "heroe", contra: ["melon"], texto: "Jose Luis y Rafa · La zanahoria (contra el Melón)" },

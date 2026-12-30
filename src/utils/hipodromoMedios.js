@@ -23,6 +23,7 @@ export const GRUPOS_ESCENAS = [
       escena("sandias", "El Melón · Las sandías", "esc_sandias.mp4"),
       escena("ria", "El Tacaño · La Ría", "esc_ria.mp4"),
       escena("grada", "El Tacaño · Los aspersores", "esc_aspersores.mp4"),
+      { ...escena("pista", "El Tacaño · La pista que se desvía", ""), originales: [], nota: "Sube aquí el vídeo. Mientras no haya ninguno encendido, el Tacaño saca siempre los aspersores." },
       escena("elias_pierde", "El Tacaño gana a Elías", "esc_tacano_gana2.mp4"),
       escena("lon", "Loco Lon · El susto", "esc_lon.mp4?v=2"),
       escena("alfombra", "Loco Lon · La alfombra", "esc_alfombra.mp4"),
@@ -85,6 +86,7 @@ export const GRUPOS_FRASES = [
       sinGrabar("antes:sandias", "Antes de las sandías"),
       momento("antes:ria", "Antes de la Ría", [["Mucho movimiento detrás de ese seto…", corte(3, 5.98, 11.77)]]),
       momento("antes:grada", "Antes de los aspersores", [["El Tacaño está en la grada y tiene algo en la mano…", corte(3, 12.43, 19.14)]]),
+      momento("antes:pista", "Antes de la pista que se desvía", [["El Tacaño está en la grada y tiene algo en la mano…", corte(3, 12.43, 19.14)]]),
       momento("antes:lon", "Antes de Loco Lon", [["¡Una sombra negra junto a la pista!…", corte(3, 19.68, 24.49)]]),
       sinGrabar("antes:alfombra", "Antes de la alfombra"),
       momento("antes:elias", "Antes de Elías y el seto", [["Veo a Elías junto al seto, quiere echar una mano…", corte(3, 25.09, 29.68)]]),
@@ -110,6 +112,7 @@ export const GRUPOS_FRASES = [
     ].flatMap(([k, t, frase, a, b]) => {
       const m = momento(`despues:${k}`, `Después ${t}`, [[frase, corte(4, a, b)]]);
       if (k === "melon") return [m, sinGrabar("despues:sandias", "Después de las sandías")];
+      if (k === "grada") return [m, sinGrabar("despues:pista", "Después de la pista que se desvía")];
       if (k === "lon") return [m, sinGrabar("despues:alfombra", "Después de la alfombra")];
       if (k === "zanahoria") return [m, sinGrabar("despues:goleada", "Después de la goleada")];
       return [m];
@@ -159,8 +162,47 @@ export const ponerClave = (actual, nueva) => rpc("hipodromo_medios_poner_clave",
 export const encender = (clave, { id = null, ref = null }, activo) => rpc("hipodromo_medios_encender", { p_clave: clave, p_id: id, p_ref: ref, p_activo: activo });
 
 export async function listarMedios() {
-  const d = await rpc("hipodromo_medios_lista");
-  return { medios: (d?.medios || []).map((m) => ({ ...m, url: urlMedio(m.archivo) })), apagados: d?.apagados || [] };
+  const [d, x] = await Promise.all([rpc("hipodromo_medios_lista"), rpc("hipodromo_medios_extra_lista").catch(() => null)]);
+  const nombres = x?.nombres || {};
+  const quitados = x?.quitados || [];
+  return {
+    medios: (d?.medios || []).map((m) => ({ ...m, nombre: nombres[m.id] || m.nombre, url: urlMedio(m.archivo) })),
+    // Un original quitado no sale nunca en la TV.
+    apagados: [...new Set([...(d?.apagados || []), ...quitados])],
+    quitados,
+    nombres,
+  };
+}
+
+// ---------- Nombres y originales quitados (migracion_hipodromo_nombres.sql) ----------
+async function rpcExtra(nombre, args) {
+  try {
+    return await rpc(nombre, args);
+  } catch (e) {
+    throw new Error(/^Falta ejecutar/.test(e.message) ? "Falta ejecutar migracion_hipodromo_nombres.sql en Supabase." : e.message);
+  }
+}
+export const renombrar = (clave, ref, nombre) => rpcExtra("hipodromo_medios_renombrar", { p_clave: clave, p_ref: String(ref), p_nombre: nombre });
+export const quitarOriginal = (clave, ref, quitado = true) => rpcExtra("hipodromo_medios_quitar_original", { p_clave: clave, p_ref: ref, p_quitado: quitado });
+
+// Todos los vídeos originales, con el archivo de GitHub de cada uno.
+export const ORIGINALES_VIDEO = GRUPOS_ESCENAS.flatMap((g) => g.huecos.flatMap((h) => h.originales.map((o) => ({ ...o, titulo: h.titulo, archivo: `public${o.src.replace(/\?.*$/, "")}` }))));
+export const enlaceBorrarGithub = (archivo) => `https://github.com/lojoeugenio4-max/pedidos-lojo/delete/main/${archivo}`;
+
+// ¿Sigue el archivo en la web? (si ya se borró de GitHub, la web contesta con otra cosa que no es un vídeo)
+export async function sigueEnLaWeb(src) {
+  try {
+    const r = await fetch(src, { method: "HEAD", cache: "no-store" });
+    return r.ok && /^video\//.test(r.headers.get("content-type") || "");
+  } catch {
+    return true;
+  }
+}
+
+// Día y hora en que se subió (va en el nombre del archivo).
+export function fechaSubida(archivo) {
+  const t = Number(/_(\d{13})\.\w+$/.exec(archivo || "")?.[1]);
+  return t ? new Date(t).toLocaleString("es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
 }
 
 // Comprueba que el navegador puede con el archivo. Devuelve los segundos.

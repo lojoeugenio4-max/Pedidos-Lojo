@@ -209,7 +209,7 @@ function drawSpriteHorse(o){
    (cuando nadie te salva, probabilidad de que un héroe lo intente y pierda) salen del ADMIN. */
 const VILLANOS={
   ogro:{nombre:'EL MELÓN',n:3,salva:.35,col:'#b8862b',trampas:['melon','sandias']},
-  tacano:{nombre:'EL TACAÑO',n:4,salva:.35,falla:.35,col:'#5a4a8a',trampas:['ria','grada']/* añadir 'red' cuando tenga vídeo */},
+  tacano:{nombre:'EL TACAÑO',n:4,salva:.35,falla:.35,col:'#5a4a8a',trampas:['ria','grada','pista']/* añadir 'red' cuando tenga vídeo */},
   lon:{nombre:'LOCO LON',n:8,salva:.35,col:'#8a1f2b',trampas:['lon','alfombra']},
   elias:{nombre:'ELÍAS',n:3,salva:.35,col:'#c8322f',trampas:['elias'],bueno:true}
 };
@@ -222,6 +222,7 @@ const ESCENAS={
   ria:{v:'tacano',titulo:'La Ría',txt:'Tira de la palanca y abre una ría detrás del seto',heroes:['valen','joaqui'],video:'esc_ria.mp4',sonido:true},
   red:{v:'tacano',titulo:'La Red',txt:'Corta la cuerda y te cae una red encima',heroes:['joaqui'],loc:['tacano'],video:''},
   grada:{v:'tacano',titulo:'Los aspersores',txt:'Aprieta el botón, saltan los aspersores y patinas en el barro',heroes:['elias_pista'],pierde:['elias_pierde'],video:'esc_aspersores.mp4',sonido:true},
+  pista:{v:'tacano',titulo:'La pista que se desvía',txt:'Aprieta el botón, se abre otra pista y tu caballo se va por donde no es',heroes:['elias_pista'],pierde:['elias_pierde'],video:'esc_pista.mp4',sonido:true,sinOriginal:true},
   lon:{v:'lon',titulo:'El susto',txt:'Se planta delante y asusta a tu caballo',heroes:['mijita_lon'],video:'esc_lon.mp4?v=2',sonido:true},
   alfombra:{v:'lon',titulo:'La alfombra',txt:'Tira del césped como si fuera una alfombra y te lleva hacia atrás',heroes:['rollito'],video:'esc_alfombra.mp4',sonido:true},
   elias:{v:'elias',titulo:'El seto que sube',txt:'Quería bajarte el seto… ¡y lo ha subido!',heroes:['mijita'],video:'esc_elias.mp4',sonido:true},
@@ -244,19 +245,19 @@ let ESP={13:{t:'regalo'},24:{t:'villano',v:'ogro'},33:{t:'regalo'},43:{t:'villan
            174:{t:'villano',v:'ogro'},184:{t:'regalo'},193:{t:'villano',v:'tacano'},212:{t:'villano',v:'elias'},221:{t:'regalo'},229:{t:'villano',v:'lon'}};
 const PREMIOS=[{clase:'tirada',valor:1},{clase:'avance',valor:3},{clase:'premio',valor:1,txt:'PREMIO SORPRESA'}];
 const txtRegalo=e=>e.clase==='tirada'?'+'+e.valor+(e.valor===1?' TIRADA':' TIRADAS'):e.clase==='avance'?'+'+e.valor+(e.valor===1?' CASILLA':' CASILLAS'):(e.txt||'PREMIO SORPRESA').toUpperCase();
-const vivas=a=>(a||[]).filter(k=>!APAGADAS.includes(k));
+const vivas=a=>(a||[]).filter(k=>!APAGADAS.includes(k)&&!(ESCENAS[k]&&ESCENAS[k].sinOriginal&&!propios('escena',k).length));   /* sinOriginal: solo sale si hay un vídeo subido desde el Admin */
 function sorteaCastigo(V){const c=V.castigos;if(!c||!c.length)return V.n;let x=Math.random()*c.reduce((s,q)=>s+(+q.prob||0),0);for(const q of c){x-=+q.prob||0;if(x<0)return Math.max(1,+q.casillas||1)}return V.n}
 /* configuración del Admin: barra, caída, casillas y (solo en la prueba) porcentajes */
 /* ---------- VÍDEOS Y AUDIOS DEL ADMIN ----------
    Llegan en medios=[{id,tipo,clave,url,con_nombre,orden,nombre,activo}] y apagados=['escena:joaqui','bloque:7','frase:caida:1'…].
    De cada escena se elige al azar entre lo que esté encendido; si algo falla, suena o sale el original. */
-let MEDIOS=[],APAGADOS=new Set(),firmaMedios='';const LOCAL={};
+let MEDIOS=[],APAGADOS=new Set(),QUITADOS=new Set(),firmaMedios='';const LOCAL={};
 const alAzar=a=>a[Math.floor(Math.random()*a.length)];
 const propios=(tipo,clave)=>MEDIOS.filter(m=>m.tipo===tipo&&m.clave===clave);
 function videoDe(S){const a=propios('escena',S.id).map(m=>LOCAL[m.id]||m.url);if(!APAGADOS.has('escena:'+S.id)||!a.length)a.push(S.video);return alAzar(a)}
 function ponerMedios(d){
   const f=JSON.stringify(d||{});if(f===firmaMedios)return;firmaMedios=f;
-  MEDIOS=((d&&d.medios)||[]).filter(m=>m.activo&&m.url);APAGADOS=new Set((d&&d.apagados)||[]);
+  MEDIOS=((d&&d.medios)||[]).filter(m=>m.activo&&m.url);APAGADOS=new Set((d&&d.apagados)||[]);QUITADOS=new Set((d&&d.quitados)||[]);
   bajarMedios();cargarFrasesPropias();
 }
 /* se bajan enteros antes de necesitarlos, para que no se corten en la TV */
@@ -386,7 +387,7 @@ const TROZOS={
         B:[[2,20.30,24.0],[2,24.54,26.65],[2,27.15,29.10],[2,29.72,31.26],[2,31.74,33.72],[2,34.30,37.75]],
         C:[[2,38.07,42.14],[2,42.54,43.83],[2,44.22,45.55],[2,45.92,47.13],[2,47.46,48.85],[2,49.32,52.62]]},
   igualados:[2,52.92,56.95],escapa:[2,57.31,60.45],cambio:[2,60.87,64.5],nuevo5:[2,65,67.44],vuelta2:[2,68.21,72.41],incorpora:[2,73.01,77.37],sube:[2,77.75,79.87],
-  antes:{melon:[3,.07,5.45,3.19],ria:[3,5.98,11.77,10.0],grada:[3,12.43,19.14,17.1],lon:[3,19.68,24.49,21.71],elias:[3,25.09,29.68,28.08],regalo:[3,30.33,35.61,34.36]},
+  antes:{melon:[3,.07,5.45,3.19],ria:[3,5.98,11.77,10.0],grada:[3,12.43,19.14,17.1],pista:[3,12.43,19.14,17.1],lon:[3,19.68,24.49,21.71],elias:[3,25.09,29.68,28.08],regalo:[3,30.33,35.61,34.36]},
   despues:{melon:[4,.05,11.08],ria:[4,11.64,20.36],grada:[4,21.09,30.59],elias_pierde:[4,31.18,42.39],lon:[4,43.03,52.95],elias:[4,53.67,62.93],
     zanahoria:[4,63.6,72.11],valen:[4,72.62,82.45],joaqui:[4,82.79,92.18],mijita:[4,92.69,101.85],mijita_lon:[4,102.49,110.86],elias_pista:[4,111.44,121.66],regalo:[4,121.97,130.32]},
   atras:[[6,.07,1.48],[6,1.92,3.77],[6,4.17,6.11],[6,6.52,8.5],[6,8.93,10.88],[6,11.3,13.23],[6,13.66,15.55],[6,15.94,17.83]],   /* «¡Retrocede n casillas!» */
@@ -628,6 +629,14 @@ function trampaMelon(trampa,heroe){
   const v=vivas(VILLANOS.ogro.trampas);if(!v.length)return trampa;
   return ultimaMelon=v.find(k=>k!==ultimaMelon)||v[0];
 }
+/* El Tacaño: cuando el servidor dice «grada» (el botón rojo), se alternan los aspersores y la pista que se desvía.
+   La Ría, Elías héroe y Elías cuando pierde siguen como los manda el servidor. */
+let ultimaBoton=Math.random()<.5?'grada':'pista';
+function eventoTacano(e){
+  if(e.trampa!=='grada'||e.heroe)return{trampa:e.trampa,heroe:e.heroe||null};
+  const v=vivas(['grada','pista']);if(v.length)ultimaBoton=v.find(k=>k!==ultimaBoton)||v[0];
+  return{trampa:v.length?ultimaBoton:'grada',heroe:null};
+}
 /* Loco Lon: se alternan el susto y la alfombra. Si un héroe salva al cliente (el servidor dice «mijita_lon»),
    se alternan el Mijita, que es la del susto, y Valen, que es la de la alfombra. */
 let ultimoHeroeLon=Math.random()<.5?'mijita_lon':'rollito';
@@ -644,7 +653,7 @@ function eventoLon(e){
 function siguienteEvento(){
   const e=cola.shift();if(!e){cerrarTirada(resuelta.hasta,true);return}
   const pr=e.premio||{},art=pr.articulo||null,txt=pr.texto||(art?(pr.cantidad>1?pr.cantidad+' × ':'')+art.nombre:'');
-  if(e.tipo==='villano'){const v=e.villano==='melon'?'ogro':e.villano;const q=v==='ogro'?eventoMelon(e):v==='lon'?eventoLon(e):{trampa:e.trampa,heroe:e.heroe||null};esp={t:'villano',v,pos:e.de,...prepararVillano(v,q.trampa,q.heroe)};esp.vil={...VILLANOS[v],n:e.casillas}}
+  if(e.tipo==='villano'){const v=e.villano==='melon'?'ogro':e.villano;const q=v==='ogro'?eventoMelon(e):v==='lon'?eventoLon(e):v==='tacano'?eventoTacano(e):{trampa:e.trampa,heroe:e.heroe||null};esp={t:'villano',v,pos:e.de,...prepararVillano(v,q.trampa,q.heroe)};esp.vil={...VILLANOS[v],n:e.casillas}}
   else if(e.tipo==='regalo')esp={t:'regalo',pos:e.casilla,clase:e.clase,valor:e.valor,a:e.a,txt,foto:fotoPremio(art)};
   else if(e.tipo==='mitad')esp={t:'regalo',mitad:true,pos:Math.round(P.wx/UNIT),clase:'premio',valor:1,txt,foto:fotoPremio(art)};
   else if(e.tipo==='meta'){actual.pos=META;ganar(actual);return}
@@ -831,7 +840,7 @@ const vid=document.getElementById('vidEscena');let vidRoto=false;
 let vidOrig=null;
 vid.addEventListener('error',()=>{if(vidOrig){const o=vidOrig;vidOrig=null;vid.setAttribute('src',o);vid.play().catch(()=>{});return}vidRoto=true});
 function abrirVideo(S){
-  const f=videoDe(S);vidRoto=false;vidOrig=f===S.video?null:S.video;if(vid.getAttribute('src')!==f)vid.setAttribute('src',f);
+  const f=videoDe(S);vidRoto=false;vidOrig=f===S.video||S.sinOriginal||QUITADOS.has('escena:'+S.id)?null:S.video;if(vid.getAttribute('src')!==f)vid.setAttribute('src',f);
   vid.volume=1;vid.muted=!S.sonido||silencio;vid.hidden=false;try{vid.currentTime=0}catch(_){}
   const pr=vid.play();if(pr&&pr.catch)pr.catch(e=>{if(e&&e.name==='NotAllowedError'){vid.muted=true;vid.play().catch(()=>{vidRoto=true})}});   /* sin permiso de sonido: se ve en silencio */
 }
