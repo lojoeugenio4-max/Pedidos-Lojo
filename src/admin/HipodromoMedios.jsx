@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { contenedor, tituloSeccion, campo, campoCheckbox, input, fila, boton, botonSecundario, botonPeligro, avisoAtencion, avisoError, avisoOk, ayuda } from "./lojopolyEstilos";
+import { contenedor, tituloSeccion, campo, campoCheckbox, input, fila, boton, botonSecundario, botonPeligro, avisoError, avisoOk, ayuda } from "./lojopolyEstilos";
 import {
   GRUPOS_CONEXION,
   GRUPOS_ESCENAS,
@@ -7,10 +7,9 @@ import {
   GRUPOS_SONIDOS,
   MAX_MB,
   MAX_SEGUNDOS_ESCENA,
-  ORIGINALES_VIDEO,
+  borrarDeGithub,
   borrarMedio,
   encender,
-  enlaceBorrarGithub,
   entrar,
   fechaSubida,
   hayClave,
@@ -18,7 +17,7 @@ import {
   ponerClave,
   quitarOriginal,
   renombrar,
-  sigueEnLaWeb,
+  quedanOriginales,
   subirMedio,
 } from "../utils/hipodromoMedios";
 
@@ -152,7 +151,10 @@ function Medios({ clave, onClave }) {
         return true;
       } catch (e) {
         if (/Clave incorrecta/.test(e.message)) onClave("");
-        else setError(e.message);
+        else {
+          await cargar();
+          setError(e.message);
+        }
         return false;
       } finally {
         setOcupado(false);
@@ -160,6 +162,18 @@ function Medios({ clave, onClave }) {
     },
     [cargar, onClave]
   );
+
+  // Lo que quede pendiente de borrar de GitHub se borra solo al entrar.
+  const revisado = useRef(false);
+  useEffect(() => {
+    if (!datos || revisado.current) return;
+    revisado.current = true;
+    if (!datos.quitados.length) return;
+    quedanOriginales(datos.quitados)
+      .then((si) => (si ? borrarDeGithub(clave) : []))
+      .then((b) => b.length && setMensaje(b.length === 1 ? "Borrado de GitHub 1 original que estaba pendiente." : `Borrados de GitHub ${b.length} originales que estaban pendientes.`))
+      .catch((e) => setError(e.message));
+  }, [datos, clave]);
 
   async function cambiarClave() {
     const nueva = window.prompt("Escribe la clave nueva (mínimo 6 caracteres):");
@@ -203,8 +217,6 @@ function Medios({ clave, onClave }) {
         {mensaje && !ocupado && <div style={avisoOk}>{mensaje}</div>}
       </div>
 
-      {vista === "escenas" && datos.quitados.length > 0 && <Quitados {...comun} />}
-
       {grupos.map((g) => (
         <section key={g.titulo} style={{ display: "grid", gap: 10 }}>
           <strong style={{ fontSize: 16, color: "#111827" }}>{g.titulo}</strong>
@@ -212,42 +224,6 @@ function Medios({ clave, onClave }) {
             <Hueco key={h.clave} hueco={h} {...comun} />
           ))}
         </section>
-      ))}
-    </div>
-  );
-}
-
-// Originales quitados: el ADMIN no puede borrar archivos de GitHub, así que da el enlace de cada uno.
-function Quitados({ clave, datos, hacer, ocupado }) {
-  const [estan, setEstan] = useState({});
-  const lista = ORIGINALES_VIDEO.filter((o) => datos.quitados.includes(o.ref));
-  const refs = lista.map((o) => o.ref).join();
-  useEffect(() => {
-    let vivo = true;
-    ORIGINALES_VIDEO.filter((o) => refs.split(",").includes(o.ref)).forEach((o) => sigueEnLaWeb(o.src).then((si) => vivo && setEstan((v) => ({ ...v, [o.ref]: si }))));
-    return () => {
-      vivo = false;
-    };
-  }, [refs]);
-  const pendientes = lista.filter((o) => estan[o.ref] !== false);
-  if (!pendientes.length) return null;
-  return (
-    <div style={{ ...avisoAtencion, display: "grid", gap: 8 }}>
-      <span>
-        🧹 Estos originales ya no salen en la TV, pero siguen ocupando sitio en GitHub. Pulsa «Borrar en GitHub» y, en la página que se abre, «Commit changes». Uno a uno.
-      </span>
-      {pendientes.map((o) => (
-        <div key={o.ref} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, color: "#111827" }}>
-          <span style={{ flex: 1, minWidth: 200 }}>
-            {o.titulo} <small style={{ color: "#6b7280" }}>({o.archivo.split("/").pop()})</small>
-          </span>
-          <a href={enlaceBorrarGithub(o.archivo)} target="_blank" rel="noreferrer" style={{ ...botonPeligro, textDecoration: "none" }}>
-            Borrar en GitHub
-          </a>
-          <button type="button" style={botonSecundario} disabled={ocupado} onClick={() => hacer(() => quitarOriginal(clave, o.ref, false), "Original recuperado: está apagado, enciéndelo si lo quieres.")}>
-            ↩ Recuperar
-          </button>
-        </div>
       ))}
     </div>
   );
@@ -265,12 +241,12 @@ function Hueco({ hueco: huecoEntero, clave, datos, hacer, ocupado }) {
   const esVideo = hueco.tipo === "escena";
   const ponerNombre = (ref) => (nombre) => hacer(() => renombrar(clave, ref, nombre), "Nombre cambiado.");
   const quitar = (o, on) => {
-    if (!propios.some((m) => m.activo)) return window.alert("Primero sube y enciende otro vídeo en esta escena. Si quitas el original, se queda sin ninguno.");
-    if (!window.confirm(`¿Quitar el vídeo original de «${hueco.titulo}»? Dejará de salir en la TV. Después te doy el enlace para borrarlo de GitHub.`)) return undefined;
+    if (!propios.some((m) => m.activo)) return window.alert("Primero sube y enciende otro vídeo en esta escena. Si borras el original, se queda sin ninguno.");
     return hacer(async () => {
       await quitarOriginal(clave, o.ref);
       if (on) await encender(clave, { ref: o.ref }, false).catch(() => {});
-    }, "Original quitado. Arriba del todo tienes el enlace para borrarlo de GitHub.");
+      await borrarDeGithub(clave);
+    }, "Original borrado, también de GitHub.");
   };
   return (
     <div style={tarjeta}>
@@ -298,7 +274,6 @@ function Hueco({ hueco: huecoEntero, clave, datos, hacer, ocupado }) {
                 onCambiar={() => hacer(() => encender(clave, { ref: o.ref }, !on), on ? "Apagado." : "Encendido.")}
                 onNombre={esVideo ? ponerNombre(o.ref) : undefined}
                 onBorrar={esVideo ? () => quitar(o, on) : undefined}
-                textoBorrar="🗑️ Quitar original"
               />
             );
           })}
@@ -328,7 +303,7 @@ function Hueco({ hueco: huecoEntero, clave, datos, hacer, ocupado }) {
   );
 }
 
-function Version({ texto, etiqueta, detalle, src, esVideo, on, ocupado, bloqueado, onCambiar, onNombre, onBorrar, textoBorrar = "🗑️ Borrar" }) {
+function Version({ texto, etiqueta, detalle, src, esVideo, on, ocupado, bloqueado, onCambiar, onNombre, onBorrar }) {
   const [ver, setVer] = useState(false);
   const [editando, setEditando] = useState(null);
   async function guardarNombre(e) {
@@ -370,7 +345,7 @@ function Version({ texto, etiqueta, detalle, src, esVideo, on, ocupado, bloquead
         )}
         {onBorrar && (
           <button type="button" style={botonPeligro} disabled={ocupado} onClick={onBorrar}>
-            {textoBorrar}
+            🗑️ Borrar
           </button>
         )}
       </div>

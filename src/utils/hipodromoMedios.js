@@ -187,16 +187,28 @@ export const quitarOriginal = (clave, ref, quitado = true) => rpcExtra("hipodrom
 
 // Todos los vídeos originales, con el archivo de GitHub de cada uno.
 export const ORIGINALES_VIDEO = GRUPOS_ESCENAS.flatMap((g) => g.huecos.flatMap((h) => h.originales.map((o) => ({ ...o, titulo: h.titulo, archivo: `public${o.src.replace(/\?.*$/, "")}` }))));
-export const enlaceBorrarGithub = (archivo) => `https://github.com/lojoeugenio4-max/pedidos-lojo/delete/main/${archivo}`;
 
-// ¿Sigue el archivo en la web? (si ya se borró de GitHub, la web contesta con otra cosa que no es un vídeo)
-export async function sigueEnLaWeb(src) {
-  try {
-    const r = await fetch(src, { method: "HEAD", cache: "no-store" });
-    return r.ok && /^video\//.test(r.headers.get("content-type") || "");
-  } catch {
-    return true;
-  }
+// ¿Queda en la web algún original ya borrado en el ADMIN? (si no está en GitHub, la web no contesta con un vídeo)
+export async function quedanOriginales(quitados) {
+  const estan = await Promise.all(
+    ORIGINALES_VIDEO.filter((o) => quitados.includes(o.ref)).map(async (o) => {
+      try {
+        const r = await fetch(o.src, { method: "HEAD", cache: "no-store" });
+        return r.ok && /^video\//.test(r.headers.get("content-type") || "");
+      } catch {
+        return false;
+      }
+    })
+  );
+  return estan.includes(true);
+}
+
+// Borra de GitHub todos los originales borrados en el ADMIN (función «borrar-originales» de Supabase).
+export async function borrarDeGithub(clave) {
+  const { data, error } = await supabase.functions.invoke("borrar-originales", { body: { clave } });
+  if (error) throw new Error("El original ya no sale en la TV, pero falta poner la función «borrar-originales» en Supabase para borrarlo de GitHub.");
+  if (data?.error) throw new Error(data.error);
+  return data?.borrados || [];
 }
 
 // Día y hora en que se subió (va en el nombre del archivo).
