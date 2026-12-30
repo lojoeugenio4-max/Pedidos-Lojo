@@ -220,7 +220,7 @@ const ESCENAS={
   melon:{v:'ogro',titulo:'El empujón',txt:'Se pone a tu lado en su poni y te tira del caballo',heroes:['zanahoria','joaqui'],video:'esc_melon.mp4',sonido:true},
   sandias:{v:'ogro',titulo:'Las sandías',txt:'Suelta un carro de sandías en la pista y tu caballo patina',heroes:['goleada','joaqui'],video:'esc_sandias.mp4',sonido:true},
   ria:{v:'tacano',titulo:'La Ría',txt:'Tira de la palanca y abre una ría detrás del seto',heroes:['valen','joaqui'],video:'esc_ria.mp4',sonido:true},
-  red:{v:'tacano',titulo:'La Red',txt:'Corta la cuerda y te cae una red encima',heroes:['joaqui'],loc:['tacano'],video:''},
+  red:{v:'tacano',titulo:'La Red',txt:'Corta la cuerda y te cae una red encima',heroes:['joaqui'],video:''},
   grada:{v:'tacano',titulo:'Los aspersores',txt:'Aprieta el botón, saltan los aspersores y patinas en el barro',heroes:['elias_pista'],pierde:['elias_pierde'],video:'esc_aspersores.mp4',sonido:true},
   pista:{v:'tacano',titulo:'La pista que se desvía',txt:'Aprieta el botón, se abre otra pista y tu caballo se va por donde no es',heroes:['elias_pista'],pierde:['elias_pierde'],video:'esc_pista.mp4',sonido:true,sinOriginal:true},
   lon:{v:'lon',titulo:'El susto',txt:'Se planta delante y asusta a tu caballo',heroes:['mijita_lon'],video:'esc_lon.mp4?v=2',sonido:true},
@@ -315,7 +315,7 @@ function reset(){
   }
   ponerNombresPrueba();visto={};
   cerrarVideo();callarLocutor();volPublico(.045);
-  tiradas=0;state='empty';stT=0;plan=null;ganador=null;turno=0;esp=null;salidaDicha=false;
+  tiradas=0;state='empty';stT=0;plan=null;ganador=null;turno=0;esp=null;salidaDicha=false;nTiradas=0;cabeza=false;
   P={wx:0,y:0,rot:0,phase:0,pose:'stand',alpha:1,jx:0,jy:0,jr:0,thrown:false};
   msg=null;parts=[];hedgeShake={};dado={v:0,show:false,min:1,max:6,bono:0,rebufo:false};barra=null;pops=[];
   renderTabla();
@@ -358,23 +358,38 @@ const PRE={};
    se eligen solo las frases que no lo llevan. */
 const FRASES={
   salida:[['salida']],
-  tirada:[['tirada_1','N'],['tirada_2','N'],['tirada_3a','N','tirada_3b']],
-  uno:[['uno_1'],['uno_2']],
-  seis:[['seis_1'],['seis_2']],
-  seto:[['seto_1','N'],['seto_2']],
-  limpio:[['limpio_1','N'],['limpio_2']],
-  tropiezo:[['tropiezo_1'],['tropiezo_2a','N','tropiezo_2b']],
-  caida:[['caida_1a','N','caida_1b'],['caida_2']],
-  jockey:[['jockey_1','N'],['jockey_2']],
-  tacano:[['tacano_1'],['tacano_2a','N','tacano_2b']],
-  heroe:[['heroe_1'],['heroe_2a','N','heroe_2b']],
-  regalo:[['regalo_1','N'],['regalo_2']],
-  adelanta:[['N','adelanta_1'],['adelanta_2']],
+  /* un trozo [grabación, inicio, fin] vale igual que una frase suelta */
+  tirada:[['tirada_1','N'],['tirada_2','N'],['tirada_3a','N','tirada_3b'],[[7,.16,1.12],'N'],[[7,1.47,2.67],'N']],
+  incorpora:[[[2,73.01,77.37],'N']],            /* primera vez que sale a la pista */
+  otra:[[[7,3.01,5.04]],[[7,5.50,8.22]]],       /* segunda tirada seguida, tercera… */
+  ultima:[[[7,8.65,10.68]]],
+  uno:[['uno_1'],[[7,11.25,11.93],[7,12.39,13.15]]],
+  dos:[[[7,13.59,14.05],[7,14.59,16.14]]],
+  tres:[[[7,16.60,17.09],[7,17.64,18.24]]],
+  cuatro:[[[7,18.77,19.46],[7,19.82,20.73]]],
+  cinco:[[[7,21.21,21.96],[7,22.19,23.05]]],
+  seis:[['seis_1'],['seis_2'],[[7,23.55,23.86],[7,24.29,25.19]]],
+  seto:[['seto_1','N'],['seto_2'],[[8,.15,2.42]]],
+  setoduro:[[[8,2.86,5.11]]],
+  limpio:[['limpio_1','N'],['limpio_2'],[[8,5.55,6.67]],[[8,6.89,8.74]]],
+  tropiezo:[['tropiezo_1'],['tropiezo_2a','N','tropiezo_2b'],[[8,8.96,11.02]],[[8,11.26,12.80]]],
+  caida:[['caida_1a','N','caida_1b'],['caida_2'],[[8,12.98,14.81]],[[8,15.02,17.20]]],
+  adelanta:[['N','adelanta_1'],['adelanta_2'],[[9,.05,1.89]],[[2,77.75,79.87]]],
+  igual:[[[9,6.0,9.11]]],
   top10:[['N','top10']],
-  lider:[['lider_1','N'],['lider_2']],
+  top5:[[[2,65,67.44]]],
+  podio:[[[9,2.25,3.86]]],
+  lider:[['lider_1','N'],['lider_2'],[[2,60.87,64.5]]],
+  escapa:[[[2,57.31,60.45]]],
+  igualados:[[[2,52.92,56.95]]],
+  vuelta:[[[9,4.18,5.72]]],
+  vueltalider:[[[2,68.21,72.41]]],              /* el primero de todos que entra en la segunda vuelta */
+  recta:[[[5,7.72,9.78],'N']],
+  rectalider:[[[5,.13,7.31]]],
+  adios:[[[9,9.33,12.45]],[[9,12.80,15.70],'N']],
   meta:[['meta_a','N','meta_b'],['meta_b']]
 };
-for(const ev in FRASES)for(const v of FRASES[ev])for(const k of v)if(k!=='N'&&!PRE['loc_'+k])PRE['loc_'+k]=fetch('loc_'+k+'.mp3').then(r=>r.arrayBuffer());
+for(const ev in FRASES)for(const v of FRASES[ev])for(const k of v)if(typeof k==='string'&&k!=='N'&&!PRE['loc_'+k])PRE['loc_'+k]=fetch('loc_'+k+'.mp3').then(r=>r.arrayBuffer());
 const NOMBRE_BUF={};
 /* clientes de prueba con su nombre grabado por el ADMIN (ElevenLabs) */
 const JUGADORES={melon:'Melón GP',macarena:'Macarena (Pepe)',corre:'Jon Corre Footing'};
@@ -386,17 +401,17 @@ const TROZOS={
   clas:{A:[[2,.07,4.13],[2,4.58,7.08],[2,7.64,11.13],[2,11.63,13.01],[2,13.45,15.42],[2,15.96,19.41]],
         B:[[2,20.30,24.0],[2,24.54,26.65],[2,27.15,29.10],[2,29.72,31.26],[2,31.74,33.72],[2,34.30,37.75]],
         C:[[2,38.07,42.14],[2,42.54,43.83],[2,44.22,45.55],[2,45.92,47.13],[2,47.46,48.85],[2,49.32,52.62]]},
-  igualados:[2,52.92,56.95],escapa:[2,57.31,60.45],cambio:[2,60.87,64.5],nuevo5:[2,65,67.44],vuelta2:[2,68.21,72.41],incorpora:[2,73.01,77.37],sube:[2,77.75,79.87],
-  antes:{melon:[3,.07,5.45,3.19],ria:[3,5.98,11.77,10.0],grada:[3,12.43,19.14,17.1],pista:[3,12.43,19.14,17.1],lon:[3,19.68,24.49,21.71],elias:[3,25.09,29.68,28.08],regalo:[3,30.33,35.61,34.36]},
-  despues:{melon:[4,.05,11.08],ria:[4,11.64,20.36],grada:[4,21.09,30.59],elias_pierde:[4,31.18,42.39],lon:[4,43.03,52.95],elias:[4,53.67,62.93],
-    zanahoria:[4,63.6,72.11],valen:[4,72.62,82.45],joaqui:[4,82.79,92.18],mijita:[4,92.69,101.85],mijita_lon:[4,102.49,110.86],elias_pista:[4,111.44,121.66],regalo:[4,121.97,130.32]},
+  /* si el vídeo ya presenta al villano, antes solo se dice a quién le toca */
+  antes:{melon:[3,.07,5.45,3.19],ria:[3,5.98,11.77,10.0],grada:[3,17.12,19.14,0],pista:[3,17.12,19.14,0],lon:[3,21.72,24.49,0],elias:[3,25.09,29.68,28.08],sandias:[12,.13,3.11,1.68],alfombra:[12,3.74,9.15,7.68]},
+  /* después del vídeo: una frase corta, que el vídeo ya lo ha contado */
+  despues:{melon:[10,.11,1.59],sandias:[10,1.90,3.77],ria:[10,4.06,7.19],grada:[10,7.52,10.19],pista:[10,10.63,13.57],elias_pierde:[10,14.11,16.88],lon:[10,17.41,20.41],alfombra:[10,20.80,22.94],elias:[10,23.58,25.77],
+    zanahoria:[11,.15,3.07],goleada:[11,3.32,6.30],valen:[11,6.55,9.77],joaqui:[11,10.24,13.27],mijita:[11,13.68,16.87],mijita_lon:[11,17.16,20.04],elias_pista:[11,20.30,23.44]},
   atras:[[6,.07,1.48],[6,1.92,3.77],[6,4.17,6.11],[6,6.52,8.5],[6,8.93,10.88],[6,11.3,13.23],[6,13.66,15.55],[6,15.94,17.83]],   /* «¡Retrocede n casillas!» */
-  recuerdo:{ogro:[4,130.88,137.44],tacano:[4,138.11,145.02],lon:[4,145.59,150.68],heroe:[4,151.27,155.71]},
-  recta:[[5,.13,7.31],[5,7.72,9.78],[5,10.13,14.09],[5,14.53,17.53]],
+  fin:{igualados:[2,52.92,56.95],escapa:[2,57.31,60.45],recta:[5,10.13,14.09],pedido:[5,14.53,17.53]},   /* cierre de la clasificación según vaya la carrera */
   gana:[[5,17.88,22.12,20.95],[5,22.56,23.72],[5,29.99,31.65],[5,32.28,42.4]]};
 for(const k of ['jingle','entrada','pedido','dado','seto','regalos'])PRE['loc_con_'+k]=fetch('con_'+k+'.mp3').then(r=>r.arrayBuffer());
 for(const k of ['grada','galope','caballo','ay'])PRE['son_'+k]=fetch('son_'+k+'.mp3').then(r=>r.arrayBuffer());
-for(const g of [2,3,4,5,6])PRE['sp_'+g]=fetch('sp_'+g+'.mp3').then(r=>r.arrayBuffer());
+for(const g of [2,3,5,6,7,8,9,10,11,12])PRE['sp_'+g]=fetch('sp_'+g+'.mp3').then(r=>r.arrayBuffer());
 const cortes={};
 /* sinNombre: usa el corte que acaba antes de «…a por» */
 function trozo(t,sinNombre){
@@ -407,7 +422,8 @@ function trozo(t,sinNombre){
 }
 const nombreBuf=r=>r&&(NOMBRE_BUF[r.id]||NARR[NOMBRE_KEY[r.id]])||null;
 /* dice un trozo y, si el cliente tiene nombre grabado, lo añade detrás */
-function decirCon(t,r){const n=nombreBuf(r),b=trozo(t,!n);return !!b&&decir([b,n],true)}
+function decirCon(t,r){const n=nombreBuf(r);if(!n&&t[3]===0)return false;   /* 0: sin nombre no se dice */
+  const b=trozo(t,!n);return !!b&&decir([b,n],true)}
 const retrocede=n=>{const t=TROZOS.atras[n-1];return t?trozo(t):null};
 function comentar(id,antes){const p=frasePropia('despues:'+id,yo());if(p)return decir([antes,...p],true);const t=TROZOS.despues[id],b=t&&trozo(t);return decir([antes,b],true)}
 let vozFuentes=[];
@@ -464,11 +480,21 @@ function gritoCaida(){
 }
 function callarLocutor(){CON=null;cartel=[];avisoS.hidden=true;vozFuentes.forEach(x=>{try{x.stop()}catch(_){}});vozFuentes=[];vozFin=0}
 /* reproduce varias piezas seguidas por la megafonía; cortar=true calla lo anterior */
+/* todas las frases salen igual de fuertes: se mide solo donde hay voz */
+const nivelesVoz=new Map();
+function nivelVoz(b){if(!nivelesVoz.has(b)){const d=b.getChannelData(0),n=Math.floor(b.sampleRate*.02),e=[];let pico=0;
+    for(let i=0;i+n<=d.length;i+=n){let s=0;for(let k=0;k<n;k+=3){const v=d[i+k];s+=v*v;if(Math.abs(v)>pico)pico=Math.abs(v)}e.push(s*3/n)}
+    const tope=Math.max(...e,1e-9),v=e.filter(x=>x>tope*.02),m=Math.sqrt(v.reduce((a,x)=>a+x,0)/Math.max(1,v.length));
+    nivelesVoz.set(b,Math.max(.6,Math.min(3.5,.135/Math.max(.01,m),1.15/Math.max(.05,pico))))}
+  return nivelesVoz.get(b)}
+function sonarVoz(b,t){const s=AC.createBufferSource(),g=AC.createGain();s.buffer=b;g.gain.value=nivelVoz(b);s.connect(g);g.connect(entradaPA);s.start(t);vozFuentes.push(s);return s}
+/* segundos de voz que quedan por decir */
+const porDecir=()=>hablando()?vozFin-AC.currentTime:0;
 function decir(bufs,cortar){
   if(!AC||AC.state!=='running'||silencio)return false;bufs=bufs.filter(Boolean);if(!bufs.length)return false;
   if(cortar)callarLocutor();
   let t=Math.max(AC.currentTime+.04,vozFin+(vozFin>AC.currentTime?.25:0));
-  bufs.forEach((b,i)=>{const s=AC.createBufferSource();s.buffer=b;s.connect(entradaPA);s.start(t);vozFuentes.push(s);t+=b.duration+(i<bufs.length-1?.06:0)});
+  bufs.forEach((b,i)=>{sonarVoz(b,t);t+=b.duration+(i<bufs.length-1?.06:0)});
   vozFin=t;vozActual=vozFuentes[vozFuentes.length-1];return true;
 }
 /* nombre del cliente grabado desde el Admin (Clientes → locutor) */
@@ -476,14 +502,18 @@ const nombrePedido={};
 function cargarNombre(r){if(!AC||!r||!r.audio||nombrePedido[r.id]===r.audio)return;nombrePedido[r.id]=r.audio;
   fetch(r.audio).then(x=>{if(!x.ok)throw 0;return x.arrayBuffer()}).then(b=>AC.decodeAudioData(b)).then(b=>{NOMBRE_BUF[r.id]=b}).catch(()=>{delete nombrePedido[r.id]})}
 function narrar(k){return decir([NARR[k]],true)}
-/* elige al azar una frase del momento ev; con nombre grabado prefiere las que lo dicen */
-function locutor(ev,r,cortar=true){
+/* elige al azar una frase del momento ev, sin repetir la última; con nombre grabado prefiere las que lo dicen.
+   corta=true: solo la primera parte de las que van en dos (el dado, cuando ya llega el seto) */
+const ultimaFrase={};
+function locutor(ev,r,cortar=true,corta=false){
   r=r||yo();const nb=r&&(NOMBRE_BUF[r.id]||NARR[NOMBRE_KEY[r.id]]);
   const propias=propios('frase',ev).filter(m=>NARR['loc_@'+m.id]).map(variante),orig=FRASES[ev].filter((v,i)=>!APAGADOS.has('frase:'+ev+':'+i));
   let ops=[...(orig.length||propias.length?orig:FRASES[ev]),...propias].filter(v=>(nb||!v.includes('N'))&&!(CAIDA!==3&&v.includes('caida_1b')));   /* esa frase dice «tres casillas» */if(!ops.length)return false;
   if(nb){const con=ops.filter(v=>v.includes('N'));if(con.length&&Math.random()<.6)ops=con}
-  const v=ops[Math.floor(Math.random()*ops.length)];
-  const bufs=v.map(k=>k==='N'?nb:NARR['loc_'+k]);if(bufs.some(b=>!b))return false;
+  if(ops.length>1){const otras=ops.filter(v=>v.join('|')!==ultimaFrase[ev]);if(otras.length)ops=otras}
+  let v=ops[Math.floor(Math.random()*ops.length)];ultimaFrase[ev]=v.join('|');
+  if(corta&&v.length>1&&v.every(Array.isArray))v=v.slice(0,1);
+  const bufs=v.map(k=>k==='N'?nb:Array.isArray(k)?trozo(k):NARR['loc_'+k]);if(bufs.some(b=>!b))return false;
   return decir(bufs,cortar);
 }
 function sonarDirecto(k,vol){
@@ -499,11 +529,35 @@ function burst(x,y,n,tipo){if(ATRAS&&tipo!=='conf'){polvoAtras(n,tipo);return}co
 function confeti(){for(let i=0;i<180;i++)parts.push({x:rnd(0,W),y:rnd(-200,-10),vx:rnd(-40,40),vy:rnd(60,200),r:rnd(4,8),life:rnd(2.5,4),age:0,tipo:'conf',rot:rnd(0,6),c:['#e2b33c','#c8322f','#2f7fc1','#f3efe2','#1f9a6a'][rint(0,4)],screen:true})}
 
 /* ---------- tirada del jugador ---------- */
+/* primera tirada del cliente, las siguientes y la última */
+let nTiradas=0,cabeza=false;   /* cabeza: ya se ha comentado cómo va la cabeza de carrera con este cliente */
+function decirTirada(){
+  const r=yo(),n=nTiradas++;
+  if(!salidaDicha)return;
+  if(n>0)locutor(tiradas<=1?'ultima':'otra');
+  else if(!(r.pos<=0&&!r.enLista&&locutor('incorpora',r)))locutor('tirada',r)||decir([trozo([7,.16,1.12])],true);   /* sin nombre grabado: «¡Vuelve a la pista!» */
+}
+/* cómo queda el cliente al acabar la tirada: lo más importante, y si era la última, se le despide */
+function decirPuesto(r,pa){
+  const pn=puesto(r),de=r.posAntes==null?r.pos:r.posAntes,cruza=k=>de<k&&r.pos>=k,RECTA=META-30;
+  const rk=ranking().filter(x=>x!==FANTASMA&&x.pos>0),va=rk.length>1&&rk[0]===r?r.pos-rk[1].pos:0,fin=tiradas<=0,di=(ev)=>locutor(ev,r,false);
+  if(cruza(RECTA)&&(pn===1?di('rectalider'):di('recta'))){if(pn===1)return}
+  else if(pn===1&&pa!==1)di('lider');
+  else if(cruza(VUELTA))di(pn===1?'vueltalider':'vuelta');
+  else if(pn<=3&&pa>3)di('podio');
+  else if(pn<=5&&pa>5)di('top5');
+  else if(pn<=10&&pa>10)di('top10')||di('adelanta');
+  else if(pn<pa)di('adelanta');
+  else if(!fin&&!cabeza&&pn===1&&va>=15)cabeza=di('escapa');
+  else if(!fin&&!cabeza&&pn<=2&&rk.length>1&&rk[0].pos-rk[1].pos<=3)cabeza=di('igualados');
+  else if(pn===pa&&!fin&&r.pos>de)Math.random()<.35&&di('igual');
+  if(fin)di('adios');
+}
 function tirar(){
   if(tiradas<=0||state!=='idle')return;
   const [bono,rb]=bonoRebufo(yo());dado.min=1;dado.max=6;dado.bono=bono;dado.rebufo=rb;
-  state='rolling';stT=0;dado.show=true;P.wx=yo().pos*UNIT;P.pose='stand';P.alpha=1;dado.puestoAntes=puesto(yo());
-  if(salidaDicha)locutor('tirada');
+  state='rolling';stT=0;dado.show=true;P.wx=yo().pos*UNIT;P.pose='stand';P.alpha=1;dado.puestoAntes=puesto(yo());yo().posAntes=yo().pos;
+  decirTirada();
   if(rb)setMsg('¡REBUFO! +'+bono+(bono>1?' CASILLAS':' CASILLA'),'#7fd3ff',1.4,46);
 }
 function planificar(g){
@@ -514,8 +568,7 @@ function planificar(g){
   plan.from=r.pos;plan.cur=r.pos;plan.g=g;
   state='run';stT=0;P.pose='gallop';
   if(!salidaDicha){salidaDicha=true;locutor('salida');jaleo(.08,2.5)}
-  else if(dado.v===1)locutor('uno',null,false);
-  else if(dado.v===6)locutor('seis',null,false);
+  else if(porDecir()<2.2)locutor(['','uno','dos','tres','cuatro','cinco','seis'][dado.v]||'seis',null,false,plan.jump);
 }
 /* cada casilla que pisa el caballo salta un número (1, 2, 3…) */
 function contarCasilla(){
@@ -527,7 +580,7 @@ function iniciarBarra(){
   const nv=nivelBarra();
   barra={v:0,dir:1,speed:1.25*nv.v,gz:rnd(.32,.68),gw:nv.g*(hard?.7:1),yw:nv.y,locked:false,res:null,mult:nv.v,nivel:nv,flash:0};
   state='aim';stT=0;P.pose='stand';
-  locutor('seto',null,!ATRAS);   /* desde atrás se llega antes al seto: no se corta la frase anterior */
+  if(!ATRAS||porDecir()<1.5)locutor(hard&&Math.random()<.7?'setoduro':'seto',null,!ATRAS);   /* desde atrás se llega antes al seto: no se corta la frase anterior */
 }
 function bloquear(forzado){
   const b=barra;b.locked=true;b.flash=1;
@@ -560,11 +613,7 @@ function cerrarTirada(pos,parado){
   if(parado){P.wx=r.pos*UNIT;P.limite=P.wx;P.pose='stand'}
   if(r.pos>=META){ganar(r);return}
   if(TV)tiradas=(resuelta||tirada).pendientes||0;
-  if(dado.puestoAntes){const pa=dado.puestoAntes,pn=puesto(r);
-    if(pn===1&&pa!==1)locutor('lider',r,false);
-    else if(pn<=10&&pa>10)locutor('top10',r,false)||locutor('adelanta',r,false);
-    else if(pn<pa)locutor('adelanta',r,false);
-    dado.puestoAntes=0}
+  if(dado.puestoAntes){decirPuesto(r,dado.puestoAntes);dado.puestoAntes=0}
   if(!TV)simularRivales();
   state='espera';stT=0;renderTabla();
 }
@@ -613,7 +662,7 @@ function empezarTirada(t){
   if(t.origen==='comodin'){state='comodin';stT=0;setMsg(t.comodin_frase||'¡TIRADA EXTRA DE COMODÍN!','#e2b33c',3.3,52);confeti();jaleo(.14,3)}
   else tirarTV();
 }
-function tirarTV(){dado.min=1;dado.max=6;dado.bono=0;dado.rebufo=false;dado.show=true;dado.puestoAntes=puesto(yo());state='rolling';stT=0;if(salidaDicha)locutor('tirada')}
+function tirarTV(){dado.min=1;dado.max=6;dado.bono=0;dado.rebufo=false;dado.show=true;dado.puestoAntes=puesto(yo());yo().posAntes=yo().pos;state='rolling';stT=0;decirTirada()}
 /* el servidor solo dice «el Melón»: aquí se alternan sus dos vídeos (el empujón y las sandías).
    Si lo salvan Jose Luis y Rafa (el servidor dice «zanahoria»), se alternan la zanahoria, que es la del
    empujón, y la goleada, que es la de las sandías. */
@@ -668,7 +717,7 @@ function ponerCliente(c,pend){
   if(['especial','metaVideo'].includes(state))cerrarVideo();
   finBloque(false);callarLocutor();volPublico(.045);
   if(actual){actual.player=false;if(!actual.enLista&&!actual.pos)racers=racers.filter(r=>r!==actual)}
-  actual=null;esp=null;plan=null;barra=null;msg=null;cola=[];dado.show=false;ganador=null;P.y=0;P.rot=0;P.alpha=1;P.pose='stand';state='empty';stT=0;tiradas=0;spkT=0;
+  actual=null;esp=null;plan=null;barra=null;msg=null;cola=[];dado.show=false;ganador=null;P.y=0;P.rot=0;P.alpha=1;P.pose='stand';state='empty';stT=0;tiradas=0;spkT=0;nTiradas=0;cabeza=false;
   if(!c){tirada=null;resuelta=null;return}
   salidaDicha=racers.length>0;
   actual=racers.find(r=>String(r.id)===String(c.id));
@@ -926,7 +975,7 @@ function conexion(){
   if(!AC||AC.state!=='running'||silencio||!enReposo())return false;
   callarLocutor();
   const seg=[];let t=AC.currentTime+.1;const t0=t;
-  const suena=(b,directo)=>{const s=AC.createBufferSource();s.buffer=b;if(directo){const g=AC.createGain();g.gain.value=.75;s.connect(g);g.connect(AC.destination)}else s.connect(entradaPA);s.start(t);vozFuentes.push(s);t+=b.duration};
+  const suena=(b,directo)=>{if(directo){const s=AC.createBufferSource(),g=AC.createGain();s.buffer=b;g.gain.value=.75;s.connect(g);g.connect(AC.destination);s.start(t);vozFuentes.push(s)}else sonarVoz(b,t);t+=b.duration};
   const plano=(tipo,f)=>{const a=t;f();seg.push({tipo,a,z:t})};
   const jg=piezaPropia('jingle',true)||NARR.loc_con_jingle,en=piezaPropia('entrada',true)||NARR.loc_con_entrada;
   if(jg)plano('jingle',()=>{suena(jg,true);t+=.25});
@@ -934,11 +983,12 @@ function conexion(){
   /* los diez primeros: se dicen los que tienen el nombre grabado; en pantalla salen todos */
   const rk=ranking().filter(r=>r!==FANTASMA&&r.pos>0).slice(0,10),dichos=[];
   if(rk.length)plano('clasificacion',()=>{
-    const a=t,V=TROZOS.clas[Math.random()<.5?'A':'B'];
+    const a=t,V=TROZOS.clas['ABC'[rint(0,2)]];
     rk.slice(0,5).forEach((r,i)=>{const nb=nombreBuf(r),fr=trozo(V[i]);if(!nb||!fr)return;const x=t;suena(fr);suena(nb);dichos.push({i,a:x+fr.duration-.1,z:t+.35});t+=.12});
     const d=piezaPropia('diez',false),resto=rk.slice(5).map((r,i)=>[nombreBuf(r),i+5]).filter(q=>q[0]);
     if(d&&resto.length){t+=.1;suena(d);t+=.1;resto.forEach(([nb,i])=>{const x=t;suena(nb);t+=.38;dichos.push({i,a:x,z:t})})}
-    if(dichos.length){t+=.1;const fin=trozo(V[5]);if(fin)suena(fin)}
+    if(dichos.length){t+=.1;const g=rk.length>1?rk[0].pos-rk[1].pos:0,F=TROZOS.fin;
+      for(const q of rk[0].pos>=META-30?[F.recta,F.pedido]:rk.length>1&&g<=3?[F.igualados]:g>=15?[F.escapa]:[V[5]]){const fin=trozo(q);if(fin)suena(fin)}}
     t=Math.max(t+.2,a+8);
   });
   const ex=piezaPropia('explicacion',true);
@@ -1783,7 +1833,7 @@ document.getElementById('btnConexion').addEventListener('click',probarVoz(()=>{l
 document.getElementById('btnSpeaker').addEventListener('click',e=>{SPEAKER.activo=!SPEAKER.activo;const b=e.currentTarget;b.textContent='Speaker: '+(SPEAKER.activo?'encendido':'apagado');b.setAttribute('aria-pressed',SPEAKER.activo);spkT=0;spkEspera=SPEAKER.primero;b.blur();cv.focus({preventScroll:true})});
 document.getElementById('selPausa').addEventListener('change',e=>{SPEAKER.pausa=+e.target.value;spkT=0;e.target.blur();cv.focus({preventScroll:true})});
 /* lista para escuchar cada frase */
-const TEXTOS={"salida": "¡Bienvenidos al Grand National de Cash Lojo! Los caballos ya están en la salida… ¡y arranca la carrera!", "tirada_1": "Turno para…", "tirada_2": "Atención, tira el dado…", "tirada_3a": "Le toca a…", "tirada_3b": "…a ver qué sale.", "uno_1": "Un uno. Avanza una casilla, con calma.", "uno_2": "Solo un uno. Habrá que esperar a la próxima.", "seis_1": "¡Un seis! ¡Gran tirada!", "seis_2": "¡Seis casillas! ¡Qué manera de avanzar!", "seto_1": "Se acerca al seto…", "seto_2": "Seto a la vista. Momento clave.", "limpio_1": "¡Salto limpio de…", "limpio_2": "¡Perfecto! Pasa el seto sin tocarlo.", "tropiezo_1": "Roza el seto… pero sigue adelante.", "tropiezo_2a": "Por poco…", "tropiezo_2b": "…pasa con dificultad.", "caida_1a": "¡Oh, caída de…", "caida_1b": "¡Pierde tres casillas!", "caida_2": "¡Al suelo! Tendrá que recuperarse.", "jockey_1": "¡Cuidado! Aparece el jockey tramposo junto a…", "jockey_2": "¡Empujón del jockey tramposo! Eso le hace retroceder.", "tacano_1": "¡Atención! El Tacaño ha preparado una trampa.", "tacano_2a": "Mala suerte para…", "tacano_2b": "…ha caído en la trampa del Tacaño.", "heroe_1": "¡Llega la ayuda! El héroe detiene al villano.", "heroe_2a": "¡Rescatado!", "heroe_2b": "No pierde ninguna casilla.", "regalo_1": "¡Casilla de regalo para…", "regalo_2": "¡Premio! Hoy tiene suerte.", "adelanta_1": "…adelanta posiciones.", "adelanta_2": "¡Adelantamiento! Gana un puesto.", "top10": "…entra en el Top 10.", "lider_1": "¡Cambio en cabeza! Ahora lidera…", "lider_2": "¡Nuevo líder de la carrera!", "meta_a": "¡Y cruza la meta…", "meta_b": "¡Ganador del Grand National de Cash Lojo!"};
+const TEXTOS={"salida": "¡Bienvenidos al Grand National de Cash Lojo! Los caballos ya están en la salida… ¡y arranca la carrera!", "tirada_1": "Turno para…", "tirada_2": "Atención, tira el dado…", "tirada_3a": "Le toca a…", "tirada_3b": "…a ver qué sale.", "uno_1": "Un uno. Avanza una casilla, con calma.", "seis_1": "¡Un seis! ¡Gran tirada!", "seis_2": "¡Seis casillas! ¡Qué manera de avanzar!", "seto_1": "Se acerca al seto…", "seto_2": "Seto a la vista. Momento clave.", "limpio_1": "¡Salto limpio de…", "limpio_2": "¡Perfecto! Pasa el seto sin tocarlo.", "tropiezo_1": "Roza el seto… pero sigue adelante.", "tropiezo_2a": "Por poco…", "tropiezo_2b": "…pasa con dificultad.", "caida_1a": "¡Oh, caída de…", "caida_1b": "¡Pierde tres casillas!", "caida_2": "¡Al suelo! Tendrá que recuperarse.", "adelanta_1": "…adelanta posiciones.", "adelanta_2": "¡Adelantamiento! Gana un puesto.", "top10": "…entra en el Top 10.", "lider_1": "¡Cambio en cabeza! Ahora lidera…", "lider_2": "¡Nuevo líder de la carrera!", "meta_a": "¡Y cruza la meta…", "meta_b": "¡Ganador del Grand National de Cash Lojo!"};
 (()=>{const cont=document.getElementById('listaFrases');
   for(const k in TEXTOS){const b=document.createElement('button');b.type='button';b.className='sec';b.style.cssText='text-align:left;font-size:15px;padding:7px 10px';
     const t=TEXTOS[k];b.textContent='▶ '+(t.startsWith('…')?'[nombre] ':'')+t+(t.endsWith('…')?' [nombre]':'');

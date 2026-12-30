@@ -55,27 +55,43 @@ const momento = (clave, titulo, frases) => ({
   originales: frases.map(([texto, ...src], i) => ({ ref: `frase:${clave}:${i}`, texto, src: src.map((s) => (s.startsWith("/") ? s : loc(s))) })),
 });
 const corte = (n, a, b) => `${R}sp_${n}.mp3#t=${a},${b}`;
-// Momento que aún no tiene frase grabada: hasta que se suba una, el locutor no lo comenta.
-const sinGrabar = (clave, titulo) => ({ ...momento(clave, titulo, []), nota: "Esta escena no trae frase original: sube aquí el audio del locutor. Mientras no haya ninguno, en este momento no comenta nada." });
 export const GRUPOS_FRASES = [
   {
     titulo: "🎲 Durante la tirada",
     huecos: [
-      momento("tirada", "Empieza una tirada", [["Turno para… [nombre]", "tirada_1"], ["Atención, tira el dado… [nombre]", "tirada_2"], ["Le toca a… [nombre] …a ver qué sale.", "tirada_3a", "tirada_3b"]]),
-      momento("uno", "Sale un 1", [["Un uno. Avanza una casilla, con calma.", "uno_1"], ["Solo un uno. Habrá que esperar a la próxima.", "uno_2"]]),
-      momento("seis", "Sale un 6", [["¡Un seis! ¡Gran tirada!", "seis_1"], ["¡Seis casillas! ¡Qué manera de avanzar!", "seis_2"]]),
-      momento("seto", "Llega a un seto", [["Se acerca al seto… [nombre]", "seto_1"], ["Seto a la vista. Momento clave.", "seto_2"]]),
-      momento("limpio", "Salto limpio", [["¡Salto limpio de… [nombre]", "limpio_1"], ["¡Perfecto! Pasa el seto sin tocarlo.", "limpio_2"]]),
-      momento("tropiezo", "Tropieza", [["Roza el seto… pero sigue adelante.", "tropiezo_1"], ["Por poco… [nombre] …pasa con dificultad.", "tropiezo_2a", "tropiezo_2b"]]),
-      momento("caida", "Se cae", [["¡Oh, caída de… [nombre] ¡Pierde tres casillas!", "caida_1a", "caida_1b"], ["¡Al suelo! Tendrá que recuperarse.", "caida_2"]]),
+      momento("tirada", "Empieza una tirada", [["Turno para… [nombre]", "tirada_1"], ["Atención, tira el dado… [nombre]", "tirada_2"], ["Le toca a… [nombre] …a ver qué sale.", "tirada_3a", "tirada_3b"], ["¡Vuelve a la pista… [nombre]", corte(7, 0.16, 1.12)], ["¡Atención, que llega… [nombre]", corte(7, 1.47, 2.67)]]),
+      momento("incorpora", "Primera vez que sale a la pista", [["Se incorpora a la carrera un nuevo participante. ¡Mucha suerte para… [nombre]", corte(2, 73.01, 77.37)]]),
+      momento("otra", "Otra tirada del mismo cliente", [["¡Y no para! ¡Otra tirada más!", corte(7, 3.01, 5.04)], ["¡Todavía le quedan fuerzas! ¡Allá va otra vez!", corte(7, 5.5, 8.22)]]),
+      momento("ultima", "Su última tirada", [["¡Última tirada! ¡A por todas!", corte(7, 8.65, 10.68)]]),
+      momento("uno", "Sale un 1", [["Un uno. Avanza una casilla, con calma.", "uno_1"], ["¡Sale el uno! Poquito a poco.", corte(7, 11.25, 13.15)]]),
+      momento("dos", "Sale un 2", [["¡Un dos! Paso corto, pero seguro.", corte(7, 13.59, 16.14)]]),
+      momento("tres", "Sale un 3", [["¡Un tres! Buen ritmo.", corte(7, 16.6, 18.24)]]),
+      momento("cuatro", "Sale un 4", [["¡Un cuatro! ¡Eso es galopar!", corte(7, 18.77, 20.73)]]),
+      momento("cinco", "Sale un 5", [["¡Un cinco! ¡Cómo corre!", corte(7, 21.21, 23.05)]]),
+      momento("seis", "Sale un 6", [["¡Un seis! ¡Gran tirada!", "seis_1"], ["¡Seis casillas! ¡Qué manera de avanzar!", "seis_2"], ["¡Seis! ¡Esto es volar!", corte(7, 23.55, 25.19)]]),
+      momento("seto", "Llega a un seto", [["Se acerca al seto… [nombre]", "seto_1"], ["Seto a la vista. Momento clave.", "seto_2"], ["Silencio en la grada… llega el seto.", corte(8, 0.15, 2.42)]]),
+      momento("setoduro", "Llega a un seto difícil", [["¡Ojo, que este seto es de los difíciles!", corte(8, 2.86, 5.11)]]),
+      momento("limpio", "Salto limpio", [["¡Salto limpio de… [nombre]", "limpio_1"], ["¡Perfecto! Pasa el seto sin tocarlo.", "limpio_2"], ["¡Vuela por encima!", corte(8, 5.55, 6.67)], ["¡Qué salto! ¡Impecable!", corte(8, 6.89, 8.74)]]),
+      momento("tropiezo", "Tropieza", [["Roza el seto… pero sigue adelante.", "tropiezo_1"], ["Por poco… [nombre] …pasa con dificultad.", "tropiezo_2a", "tropiezo_2b"], ["¡Uy, uy, uy! ¡Se salva de milagro!", corte(8, 8.96, 11.02)], ["¡Toca el seto y se tambalea!", corte(8, 11.26, 12.8)]]),
+      momento("caida", "Se cae", [["¡Oh, caída de… [nombre] ¡Pierde tres casillas!", "caida_1a", "caida_1b"], ["¡Al suelo! Tendrá que recuperarse.", "caida_2"], ["¡Al suelo! ¡Menudo golpe!", corte(8, 12.98, 14.81)], ["¡Se cae! ¡Arriba, que esto sigue!", corte(8, 15.02, 17.2)]]),
     ],
   },
   {
     titulo: "📈 Clasificación y meta",
     huecos: [
-      momento("adelanta", "Adelanta puestos", [["[nombre] …adelanta posiciones.", "adelanta_1"], ["¡Adelantamiento! Gana un puesto.", "adelanta_2"]]),
+      momento("adelanta", "Adelanta puestos", [["[nombre] …adelanta posiciones.", "adelanta_1"], ["¡Adelantamiento! Gana un puesto.", "adelanta_2"], ["¡Pasa por fuera y gana posiciones!", corte(9, 0.05, 1.89)], ["Sube posiciones, ¡y de qué manera!", corte(2, 77.75, 79.87)]]),
+      momento("igual", "Se queda en el mismo puesto", [["Mantiene su puesto. ¡Aquí no se rinde nadie!", corte(9, 6, 9.11)]]),
       momento("top10", "Entra en el Top 10", [["[nombre] …entra en el Top 10.", "top10"]]),
-      momento("lider", "Se pone líder", [["¡Cambio en cabeza! Ahora lidera… [nombre]", "lider_1"], ["¡Nuevo líder de la carrera!", "lider_2"]]),
+      momento("top5", "Entra en los cinco primeros", [["Entra un caballo nuevo entre los cinco primeros.", corte(2, 65, 67.44)]]),
+      momento("podio", "Entra en los tres primeros", [["¡Se mete entre los tres primeros!", corte(9, 2.25, 3.86)]]),
+      momento("lider", "Se pone líder", [["¡Cambio en cabeza! Ahora lidera… [nombre]", "lider_1"], ["¡Nuevo líder de la carrera!", "lider_2"], ["Cambio en cabeza. Tenemos nuevo líder en el Grand National.", corte(2, 60.87, 64.5)]]),
+      momento("escapa", "El líder saca mucha ventaja", [["Se escapa el líder. Alguien tiene que salir a por él.", corte(2, 57.31, 60.45)]]),
+      momento("igualados", "Primero y segundo, muy juntos", [["Van muy igualados en cabeza. Esto se decide por un suspiro.", corte(2, 52.92, 56.95)]]),
+      momento("vuelta", "Entra en la segunda vuelta", [["¡Comienza la segunda vuelta!", corte(9, 4.18, 5.72)]]),
+      momento("vueltalider", "El líder entra en la segunda vuelta", [["Ya están en la segunda vuelta los primeros caballos. ¡Empieza lo bueno!", corte(2, 68.21, 72.41)]]),
+      momento("recta", "Entra en la recta final", [["Le quedan muy pocas casillas a… [nombre]", corte(5, 7.72, 9.78)]]),
+      momento("rectalider", "El líder entra en la recta final", [["Señoras y señores, en pie, ya se ve la meta…", corte(5, 0.13, 7.31)]]),
+      momento("adios", "Se despide al cliente (sin más tiradas)", [["¡Gran carrera! ¡Le esperamos con el próximo pedido!", corte(9, 9.33, 12.45)], ["Aquí lo dejamos por hoy. ¡Un aplauso para… [nombre]", corte(9, 12.8, 15.7)]]),
       momento("gana", "Alguien gana la carrera", [["¡Tenemos ganador! …el Grand National de Cash Lojo ya tiene dueño.", corte(5, 22.56, 29.65)]]),
     ],
   },
@@ -83,38 +99,35 @@ export const GRUPOS_FRASES = [
     titulo: "🎬 Antes de cada vídeo",
     huecos: [
       momento("antes:melon", "Antes del Melón", [["¡Cuidado, que por detrás se oye un trote muy corto!…", corte(3, 0.07, 5.45)]]),
-      sinGrabar("antes:sandias", "Antes de las sandías"),
+      momento("antes:sandias", "Antes de las sandías", [["¿Qué hace el Melón con ese carro? Por ahí viene… [nombre]", corte(12, 0.13, 3.11)]]),
       momento("antes:ria", "Antes de la Ría", [["Mucho movimiento detrás de ese seto…", corte(3, 5.98, 11.77)]]),
-      momento("antes:grada", "Antes de los aspersores", [["El Tacaño está en la grada y tiene algo en la mano…", corte(3, 12.43, 19.14)]]),
-      momento("antes:pista", "Antes de la pista que se desvía", [["El Tacaño está en la grada y tiene algo en la mano…", corte(3, 12.43, 19.14)]]),
-      momento("antes:lon", "Antes de Loco Lon", [["¡Una sombra negra junto a la pista!…", corte(3, 19.68, 24.49)]]),
-      sinGrabar("antes:alfombra", "Antes de la alfombra"),
+      momento("antes:grada", "Antes de los aspersores", [["Y por la pista llega… [nombre]", corte(3, 17.12, 19.14)]]),
+      momento("antes:pista", "Antes de la pista que se desvía", [["Y por la pista llega… [nombre]", corte(3, 17.12, 19.14)]]),
+      momento("antes:lon", "Antes de Loco Lon", [["Es Loco Lon, y tiene delante a… [nombre]", corte(3, 21.72, 24.49)]]),
+      momento("antes:alfombra", "Antes de la alfombra", [["Loco Lon está agachado junto al césped… Y se acerca… [nombre]", corte(12, 3.74, 9.15)]]),
       momento("antes:elias", "Antes de Elías y el seto", [["Veo a Elías junto al seto, quiere echar una mano…", corte(3, 25.09, 29.68)]]),
     ],
   },
   {
     titulo: "🎙️ Después de cada vídeo",
     huecos: [
-      ["melon", "del Melón", "¡Qué empujón del Melón!…", 0.05, 11.08],
-      ["ria", "de la Ría", "¡Al agua de cabeza!…", 11.64, 20.36],
-      ["grada", "de los aspersores", "¡Vaya remojón!…", 21.09, 30.59],
-      ["elias_pierde", "de que el Tacaño gane a Elías", "Lo ha intentado Elías, y con qué valor…", 31.18, 42.39],
-      ["lon", "de Loco Lon", "¡Menudo susto!…", 43.03, 52.95],
-      ["elias", "de que Elías suba el seto", "¡El seto subía en vez de bajar!…", 53.67, 62.93],
-      ["zanahoria", "de la zanahoria", "¡Qué jugada de Jose Luis y Rafa!…", 63.6, 72.11],
-      ["valen", "de Valen", "¡Enorme Valen!…", 72.62, 82.45],
-      ["joaqui", "de El Joaqui", "¡Ahí está el Joaqui! Sirena, frenazo…", 82.79, 92.18],
-      ["mijita", "del Mijita y el seto", "¡Arriba el seto!…", 92.69, 101.85],
-      ["mijita_lon", "del Mijita contra Lon", "¡Loco Lon por los aires!…", 102.49, 110.86],
-      ["elias_pista", "de Elías héroe", "¡Qué valiente Elías!…", 111.44, 121.66],
-    ].flatMap(([k, t, frase, a, b]) => {
-      const m = momento(`despues:${k}`, `Después ${t}`, [[frase, corte(4, a, b)]]);
-      if (k === "melon") return [m, sinGrabar("despues:sandias", "Después de las sandías")];
-      if (k === "grada") return [m, sinGrabar("despues:pista", "Después de la pista que se desvía")];
-      if (k === "lon") return [m, sinGrabar("despues:alfombra", "Después de la alfombra")];
-      if (k === "zanahoria") return [m, sinGrabar("despues:goleada", "Después de la goleada")];
-      return [m];
-    }),
+      ["melon", "del Melón", "¡Eso es trampa, Melón!", 10, 0.11, 1.59],
+      ["sandias", "de las sandías", "¡Vaya resbalón con las sandías!", 10, 1.9, 3.77],
+      ["ria", "de la Ría", "¡Al agua! El Tacaño se ha salido con la suya.", 10, 4.06, 7.19],
+      ["grada", "de los aspersores", "¡Menudo remojón! Así no hay quien corra.", 10, 7.52, 10.19],
+      ["pista", "de la pista que se desvía", "¡Lo ha mandado por otro camino! ¡Qué tramposo!", 10, 10.63, 13.57],
+      ["elias_pierde", "de que el Tacaño gane a Elías", "¡Bravo, Elías! Esta vez no ha podido ser.", 10, 14.11, 16.88],
+      ["lon", "de Loco Lon", "¡Qué susto! Ese Loco Lon no tiene arreglo.", 10, 17.41, 20.41],
+      ["alfombra", "de la alfombra", "¡Le ha quitado el suelo de debajo de los pies!", 10, 20.8, 22.94],
+      ["elias", "de que Elías suba el seto", "¡Ay, Elías! ¡Que era para abajo!", 10, 23.58, 25.77],
+      ["zanahoria", "de la zanahoria", "¡Qué jugada de Jose Luis y Rafa! ¡Vía libre!", 11, 0.15, 3.07],
+      ["goleada", "de la goleada", "¡Goleada al Melón! ¡El caballo sigue adelante!", 11, 3.32, 6.3],
+      ["valen", "de Valen", "¡Enorme Valen! ¡El Tacaño se queda con las ganas!", 11, 6.55, 9.77],
+      ["joaqui", "de El Joaqui", "¡Suena la campana! ¡El Joaqui lo devuelve a la carrera!", 11, 10.24, 13.27],
+      ["mijita", "del Mijita y el seto", "¡Qué arte tiene el Mijita! ¡Por debajo y sin tocarlo!", 11, 13.68, 16.87],
+      ["mijita_lon", "del Mijita contra Lon", "¡Loco Lon por los aires! ¡Grande, Mijita!", 11, 17.16, 20.04],
+      ["elias_pista", "de Elías héroe", "¡Qué valiente Elías! ¡El Tacaño, chorreando!", 11, 20.3, 23.44],
+    ].map(([k, t, frase, n, a, b]) => momento(`despues:${k}`, `Después ${t}`, [[frase, corte(n, a, b)]])),
   },
 ];
 
