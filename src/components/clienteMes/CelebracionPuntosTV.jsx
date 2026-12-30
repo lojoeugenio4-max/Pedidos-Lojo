@@ -108,6 +108,8 @@ export default function CelebracionPuntosTV({ celebracion, meta = 100, onFin }) 
   // TURBO (sin decir el motivo: es sorpresa).
   const turbo = Number(celebracion?.turbo_mult) > 1 ? Number(celebracion.turbo_mult) : null;
   const valorPedido = Number(celebracion?.valor_pedido) || null;
+  // IMPULSO FINAL (Admin): puntos extra ya incluidos en "puntos".
+  const impulsoExtra = Math.max(0, Number(celebracion?.impulso_extra) || 0);
 
   return (
     <div
@@ -207,11 +209,22 @@ export default function CelebracionPuntosTV({ celebracion, meta = 100, onFin }) 
         {fase === "final" && (
           <div className="cpt-final">
             <div className="cpt-final-caja">
-              <div className="cpt-final-mas">+{puntos}</div>
-              <div className="cpt-final-palabra">{puntos === 1 ? "PUNTO" : "PUNTOS"}</div>
+              <div className="cpt-final-mas" style={impulsoExtra > 0 ? { fontSize: "clamp(44px,8vw,160px)" } : undefined}>
+                {impulsoExtra > 0 ? `${puntos - impulsoExtra} + ${impulsoExtra}` : `+${puntos}`}
+              </div>
+              <div className="cpt-final-palabra">
+                {impulsoExtra > 0 ? "DE REGALO" : puntos === 1 ? "PUNTO" : "PUNTOS"}
+              </div>
               {turbo && valorPedido && (
                 <div className="cpt-final-turbo">
                   {valorPedido} × {textoMultiplicador(turbo)} 🔥 TURBO
+                </div>
+              )}
+              {impulsoExtra > 0 && (
+                <div>
+                  <div className="cpt-final-turbo">
+                    🚀 IMPULSO FINAL 🚀
+                  </div>
                 </div>
               )}
               <div className="cpt-final-total">

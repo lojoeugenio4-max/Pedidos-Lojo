@@ -12,6 +12,12 @@ function primerDiaMes(desplazamiento = 0) {
   return `${fecha.getFullYear()}-${dos(fecha.getMonth() + 1)}-01`;
 }
 
+function fechaLocalHoy() {
+  const hoy = new Date();
+  const dos = (n) => String(n).padStart(2, "0");
+  return `${hoy.getFullYear()}-${dos(hoy.getMonth() + 1)}-${dos(hoy.getDate())}`;
+}
+
 function fechaCorta(iso) {
   const [, m, d] = String(iso).split("-");
   return `${Number(d)}/${Number(m)}`;
@@ -48,6 +54,15 @@ const CONFIG_VACIA = {
   caja_max: 10,
 };
 
+// IMPULSO FINAL: puntos extra un día concreto para unos puestos concretos.
+const IMPULSO_VACIO = {
+  impulso_activo: false,
+  impulso_fecha: "",
+  impulso_desde: 2,
+  impulso_hasta: 10,
+  impulso_puntos: 10,
+};
+
 export default function ClienteMes() {
   const [config, setConfig] = useState(CONFIG_VACIA);
   const [cargandoConfig, setCargandoConfig] = useState(true);
@@ -60,6 +75,9 @@ export default function ClienteMes() {
   const [borrando, setBorrando] = useState(false);
   const [probandoCierre, setProbandoCierre] = useState(false);
   const [cambiandoBroma, setCambiandoBroma] = useState(false);
+  const [impulso, setImpulso] = useState(IMPULSO_VACIO);
+  const [guardandoImpulso, setGuardandoImpulso] = useState(false);
+  const [avisoImpulso, setAvisoImpulso] = useState(null); // { ok, texto }
 
   useEffect(() => {
     cargarConfig();
@@ -85,6 +103,13 @@ export default function ClienteMes() {
         premio_2_texto: data.premio_2_texto || "",
         premio_3_texto: data.premio_3_texto || "",
         fecha_inicio: data.fecha_inicio || "",
+      });
+      setImpulso({
+        impulso_activo: Boolean(data.impulso_activo),
+        impulso_fecha: data.impulso_fecha || "",
+        impulso_desde: data.impulso_desde ?? IMPULSO_VACIO.impulso_desde,
+        impulso_hasta: data.impulso_hasta ?? IMPULSO_VACIO.impulso_hasta,
+        impulso_puntos: data.impulso_puntos ?? IMPULSO_VACIO.impulso_puntos,
       });
     }
     setCargandoConfig(false);
@@ -123,6 +148,52 @@ export default function ClienteMes() {
     } finally {
       setCambiandoBroma(false);
     }
+  }
+
+  // IMPULSO FINAL: se guarda aparte del resto de la configuración.
+  async function guardarImpulso(activo) {
+    const desde = Number(impulso.impulso_desde);
+    const hasta = Number(impulso.impulso_hasta);
+    const puntos = Number(impulso.impulso_puntos);
+    if (activo) {
+      let fallo = "";
+      if (!impulso.impulso_fecha) fallo = "Pon el día del IMPULSO FINAL.";
+      else if (impulso.impulso_fecha < fechaLocalHoy()) fallo = "Ese día ya ha pasado: pon otra fecha.";
+      else if (!(desde >= 1) || !(hasta >= desde)) fallo = "Revisa los puestos: «desde» tiene que ser menor o igual que «hasta».";
+      else if (!(puntos >= 1)) fallo = "Pon cuántos puntos extra se regalan.";
+      if (fallo) {
+        setAvisoImpulso({ ok: false, texto: fallo });
+        return;
+      }
+    }
+    setGuardandoImpulso(true);
+    setAvisoImpulso(null);
+    try {
+      const { data, error: rpcError } = await supabase.rpc("admin_cliente_mes_impulso", {
+        p_activo: activo,
+        p_fecha: impulso.impulso_fecha || null,
+        p_desde: desde || IMPULSO_VACIO.impulso_desde,
+        p_hasta: hasta || IMPULSO_VACIO.impulso_hasta,
+        p_puntos: puntos || IMPULSO_VACIO.impulso_puntos,
+      });
+      if (rpcError) throw rpcError;
+      if (!data?.ok) throw new Error("No guardado");
+      setImpulso((actual) => ({ ...actual, impulso_activo: activo }));
+      setAvisoImpulso({ ok: true, texto: activo ? "IMPULSO FINAL activado ✓" : "IMPULSO FINAL desactivado ✓" });
+    } catch (err) {
+      console.error(err);
+      setAvisoImpulso({
+        ok: false,
+        texto: "No se ha podido guardar. ¿Has ejecutado cliente_mes_impulso_final.sql en Supabase?",
+      });
+    } finally {
+      setGuardandoImpulso(false);
+    }
+  }
+
+  function cambiarImpulso(campo, valor) {
+    setImpulso((actual) => ({ ...actual, [campo]: valor }));
+    setAvisoImpulso(null);
   }
 
   function cambiar(campo, valor) {
@@ -243,6 +314,8 @@ export default function ClienteMes() {
   const filas = Array.isArray(datos?.filas) ? datos.filas : [];
   const mesActual = primerDiaMes(0);
   const esMesPasado = mes < mesActual;
+  // Pasado su día, el impulso ya no cuenta: se enseña como apagado.
+  const impulsoEncendido = impulso.impulso_activo && Boolean(impulso.impulso_fecha) && impulso.impulso_fecha >= fechaLocalHoy();
 
   return (
     <div style={{ display: "grid", gap: 20 }}>
@@ -430,6 +503,50 @@ export default function ClienteMes() {
                 </div>
               )}
             </div>
+            <div style={{ ...reglaBox, marginTop: 14, ...(impulsoEncendido ? { border: "2px solid #059669" } : {}) }}>
+              <strong>🚀 IMPULSO FINAL</strong>
+              <p style={texto}>
+                El día elegido, los clientes que vayan en esos puestos <strong>al pasar su QR</strong> se llevan los puntos
+                extra sumados a los de su pedido (una vez por cliente). Si el pedido no puntúa, no hay extra. Al acabar el
+                día deja de funcionar solo.
+              </p>
+              <div style={rejilla}>
+                <label style={campo}>
+                  <span>Día</span>
+                  <input
+                    style={input}
+                    type="date"
+                    value={impulso.impulso_fecha || ""}
+                    disabled={impulsoEncendido}
+                    onChange={(e) => cambiarImpulso("impulso_fecha", e.target.value)}
+                  />
+                </label>
+                <Campo etiqueta="Desde el puesto" valor={impulso.impulso_desde} bloqueado={impulsoEncendido} onChange={(v) => cambiarImpulso("impulso_desde", v)} />
+                <Campo etiqueta="Hasta el puesto" valor={impulso.impulso_hasta} bloqueado={impulsoEncendido} onChange={(v) => cambiarImpulso("impulso_hasta", v)} />
+                <Campo etiqueta="Puntos extra" valor={impulso.impulso_puntos} bloqueado={impulsoEncendido} onChange={(v) => cambiarImpulso("impulso_puntos", v)} />
+              </div>
+              <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+                {impulsoEncendido ? (
+                  <button type="button" style={{ ...boton, background: "#dc2626" }} onClick={() => guardarImpulso(false)} disabled={guardandoImpulso}>
+                    {guardandoImpulso ? "Desactivando..." : "Desactivar"}
+                  </button>
+                ) : (
+                  <button type="button" style={boton} onClick={() => guardarImpulso(true)} disabled={guardandoImpulso}>
+                    {guardandoImpulso ? "Activando..." : "🚀 Activar IMPULSO FINAL"}
+                  </button>
+                )}
+                {impulsoEncendido && (
+                  <span style={{ color: "#166534", fontWeight: 800 }}>
+                    ACTIVADO para el {fechaCorta(impulso.impulso_fecha)}: del {impulso.impulso_desde}º al {impulso.impulso_hasta}º, +
+                    {impulso.impulso_puntos} puntos
+                  </span>
+                )}
+                {avisoImpulso && (
+                  <span style={{ color: avisoImpulso.ok ? "#166534" : "#991b1b", fontWeight: 800 }}>{avisoImpulso.texto}</span>
+                )}
+              </div>
+              {impulsoEncendido && <p style={texto}>Para cambiar algo, desactívalo, cámbialo y vuelve a activarlo.</p>}
+            </div>
             <div style={{ ...reglaBox, marginTop: 14, ...(config.broma_lider ? { border: "2px solid #ef4444" } : {}) }}>
               <strong>😜 Broma al líder (solo en la TV grande)</strong>
               <p style={texto}>
@@ -550,11 +667,11 @@ function CampoTexto({ etiqueta, valor, onChange }) {
   );
 }
 
-function Campo({ etiqueta, valor, onChange, paso = "1" }) {
+function Campo({ etiqueta, valor, onChange, paso = "1", bloqueado = false }) {
   return (
     <label style={campo}>
       <span>{etiqueta}</span>
-      <input style={input} type="number" min="0" step={paso} value={valor ?? ""} onChange={(e) => onChange(e.target.value)} />
+      <input style={input} type="number" min="0" step={paso} disabled={bloqueado} value={valor ?? ""} onChange={(e) => onChange(e.target.value)} />
     </label>
   );
 }

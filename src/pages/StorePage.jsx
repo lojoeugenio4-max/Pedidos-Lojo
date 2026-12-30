@@ -855,6 +855,8 @@ export default function StorePage() {
             // Caja sorpresa para los de atrás.
             caja: Boolean(rawClienteMes.caja),
             caja_extra: rawClienteMes.caja_extra,
+            // IMPULSO FINAL: puntos extra ya incluidos en "puntos".
+            impulso_extra: rawClienteMes.impulso_extra,
           });
         }
       } catch (err) {
