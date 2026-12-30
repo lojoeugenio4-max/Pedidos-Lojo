@@ -1,7 +1,7 @@
 // SIRENA DE PEDIDOS: cuando llega un pedido nuevo (o un cliente cambia uno que
 // ya había enviado), suena por el televisor hasta que alguien la apaga en el
 // TPV. En la TV no se ve nada: solo hace de altavoz. No suena mientras un
-// cliente está jugando (espera a que termine) ni por pedidos de antes de las 7:00.
+// cliente está jugando (espera a que termine) ni por pedidos de antes de las 5:30 de la mañana.
 //
 // Los pedidos salen de estadisticas_movimientos, igual que en "Pedidos
 // recibidos". Se avisa por Realtime y, por si se corta, se mira también cada
@@ -21,7 +21,7 @@ const CLAVE_TV_VIVA = "lojo-tv-viva";
 const CANAL = "lojo-sirena";
 const REFRESCO_MS = 30000;
 // Solo cuentan los pedidos que entran hoy a partir de esta hora (la del ordenador).
-export const HORA_INICIO = 7;
+export const HORA_INICIO = "5:30";
 const CLAVE_JUGANDO = "lojo-tpv-jugando";
 
 const leer = (clave) => {
@@ -93,7 +93,8 @@ async function buscarPedidosSinVer() {
     return [];
   }
   const inicio = new Date();
-  inicio.setHours(HORA_INICIO, 0, 0, 0);
+  const [hora, minuto] = HORA_INICIO.split(":").map(Number);
+  inicio.setHours(hora, minuto, 0, 0);
   if (Date.now() < inicio.getTime()) return [];
   const desde = new Date(visto) > inicio ? visto : inicio.toISOString();
   const { data, error } = await consulta().gt("created_at", desde).limit(1000);

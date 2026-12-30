@@ -856,7 +856,7 @@ export default function PedidosExportar() {
         </button>
         <span style={textoPantallaGrande}>
           Suena por el televisor (que tiene que estar abierto) cuando entra un pedido o un cliente cambia el suyo, hasta que se pulse
-          «Apagar sirena» aquí. Solo con pedidos de hoy desde las {HORA_INICIO}:00, y nunca mientras un cliente está jugando.
+          «Apagar sirena» aquí. Solo con pedidos de hoy desde las {HORA_INICIO}, y nunca mientras un cliente está jugando.
         </span>
       </div>
       {avisoTV && <div style={cajaError}>{avisoTV}</div>}
