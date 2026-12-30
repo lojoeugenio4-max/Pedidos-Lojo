@@ -11,7 +11,7 @@ import {
   desbloquearAudioSorteo,
   playSorteoDing,
 } from "../utils/sorteoSound";
-import { leerVistaReposo } from "../utils/pantallaGrande";
+import { CLAVE_TV_RESPUESTA, leerVistaReposo } from "../utils/pantallaGrande";
 import CarreraClienteMes from "../components/clienteMes/CarreraClienteMes";
 import CarreraTableroTV from "../components/carrera/CarreraTableroTV";
 import { SirenaAltavozTV } from "../components/SirenaPedidos";
@@ -27,6 +27,7 @@ import logoLojo from "../assets/logo-lojo.jpg";
 const DISPLAY_EVENT_KEY = "lojo-ruleta-display-event";
 const SPIN_DURATION_MS = 9200;
 const CLAVE_CEREMONIA_VISTA = "lojo-tv-ceremonia-cliente-mes";
+const CEREMONIA_DIAS = 7;
 // La broma al líder ya se hizo en esta TV (y se queda en −50 hasta quitarla).
 const CLAVE_BROMA_HECHA = "lojo-tv-broma-lider-hecha";
 // Tras terminar los juegos de un cliente, segundos hasta volver a Cliente del mes.
@@ -268,6 +269,16 @@ function AvisoSonidoTV() {
     };
     latido();
     const intervaloLatido = window.setInterval(latido, 2000);
+    // Al cerrarse, la TV lo dice al momento: así el botón de "Pedidos
+    // recibidos" la vuelve a abrir aunque se pulse justo después.
+    const cerrada = () => {
+      try {
+        localStorage.setItem(CLAVE_TV_VIVA, "1");
+      } catch {
+        // sin localStorage
+      }
+    };
+    window.addEventListener("pagehide", cerrada);
     const desbloquear = () => {
       pedirPantallaCompleta();
       desbloquearAudioSorteo();
@@ -276,6 +287,7 @@ function AvisoSonidoTV() {
     eventos.forEach((evento) => window.addEventListener(evento, desbloquear, true));
     return () => {
       window.clearInterval(intervaloLatido);
+      window.removeEventListener("pagehide", cerrada);
       eventos.forEach((evento) => window.removeEventListener(evento, desbloquear, true));
     };
   }, []);
@@ -388,8 +400,11 @@ function DisplayPageContenido({ onOcupada }) {
   }, [bromaLider.activa]);
   const datosClienteMesRef = useRef(null);
   datosClienteMesRef.current = clienteMesTV.datos;
-  // Ceremonia de los cofres del podio (cierre del mes). Se ve una vez por
-  // cierre en esta TV; desde "Pedidos recibidos" se puede repetir.
+  // Ceremonia de los cofres del podio (cierre del mes). Sale sola una vez por
+  // mes y solo la semana siguiente al cierre; desde "Pedidos recibidos" se
+  // puede repetir («Cofres del podio»). Nunca sale al pulsar «Cliente del
+  // mes»: ese botón enseña siempre la carrera de este mes.
+  const sinCeremoniaHastaRef = useRef(0);
   const [ceremonia, setCeremonia] = useState(null);
   const pedirCeremoniaRef = useRef(null);
   pedirCeremoniaRef.current = async (forzar = false) => {
@@ -404,7 +419,17 @@ function DisplayPageContenido({ onOcupada }) {
       } catch {
         vista = "";
       }
-      if (forzar || vista !== clave) setCeremonia({ ...data, clave });
+      if (!forzar) {
+        const reciente = Date.now() - Date.parse(data.cerrado_at) < CEREMONIA_DIAS * 86400000;
+        if (!reciente || vista.split("|")[0] === String(data.mes) || Date.now() < sinCeremoniaHastaRef.current) return;
+      }
+      // Se da por vista al empezar: si se cierra la TV a mitad, no se repite.
+      try {
+        localStorage.setItem(CLAVE_CEREMONIA_VISTA, clave);
+      } catch {
+        // sin localStorage: la TV la volvería a enseñar al recargar
+      }
+      setCeremonia({ ...data, clave });
     } catch (err) {
       console.warn("No se pudo comprobar la ceremonia de Cliente del mes:", err);
     }
@@ -416,11 +441,6 @@ function DisplayPageContenido({ onOcupada }) {
     return () => window.clearInterval(intervalo);
   }, [estado]);
   function terminarCeremonia() {
-    try {
-      if (ceremonia?.clave) localStorage.setItem(CLAVE_CEREMONIA_VISTA, ceremonia.clave);
-    } catch {
-      // sin localStorage: la TV la volvería a enseñar al recargar
-    }
     setCeremonia(null);
   }
   // Para los avisos que llegan de "Pedidos recibidos" (el manejador de
@@ -620,6 +640,9 @@ function DisplayPageContenido({ onOcupada }) {
     // CLIENTE DEL MES: un cliente acaba de sumar puntos al pasar su QR.
     // Repetir la ceremonia del podio (botón de "Pedidos recibidos").
     if (event.type === "cliente-mes-ceremonia") {
+      // Al abrir la TV se relee el último aviso: si es antiguo, no se repite.
+      if (Date.now() - (Number(event.createdAt) || 0) > 15000) return;
+      sinCeremoniaHastaRef.current = 0;
       if (temporizadorVueltaRef.current) {
         window.clearTimeout(temporizadorVueltaRef.current);
         temporizadorVueltaRef.current = null;
@@ -697,6 +720,15 @@ function DisplayPageContenido({ onOcupada }) {
       // lo que se ha pulsado. (Para repetirla está «Cofres del podio».)
       if (event.type === "vista-reposo" && !payload.automatica) {
         terminarCeremoniaRef.current?.();
+        sinCeremoniaHastaRef.current = Date.now() + 55000;
+        try {
+          localStorage.setItem(
+            CLAVE_TV_RESPUESTA,
+            JSON.stringify({ createdAt: event.createdAt, visible: document.visibilityState === "visible" })
+          );
+        } catch {
+          // sin localStorage: el botón no sabrá si la TV está tapada
+        }
       }
       // El TPV manda "waiting" cuando vuelve a estar listo para leer el
       // siguiente código (botón "reiniciar", o tras un error). El reposo

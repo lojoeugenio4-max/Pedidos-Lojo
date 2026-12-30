@@ -33,7 +33,7 @@ export function leerVistaReposo() {
 }
 
 export function enviarEventoDisplay(type, payload = {}) {
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined") return null;
 
   const event = { type, payload, createdAt: Date.now() };
 
@@ -46,6 +46,8 @@ export function enviarEventoDisplay(type, payload = {}) {
     channel.postMessage(event);
     channel.close();
   } catch {}
+
+  return event;
 }
 
 // Coloca la ventana de la TV en el OTRO monitor (no en el del TPV).
@@ -119,8 +121,54 @@ export function tvYaAbierta() {
   }
 }
 
+
+// La TV contesta a cada botón de "Pedidos recibidos" diciendo si se está
+// viendo o si está minimizada o tapada por otra ventana (ver DisplayPage.jsx).
+export const CLAVE_TV_RESPUESTA = "lojo-tv-respuesta";
+// Ventana de la TV abierta desde esta página (null si se abrió de otra forma).
+let ventanaTV = null;
+let comprobaciones = [];
+
+function traerAlFrente(onAviso) {
+  try {
+    if (ventanaTV && !ventanaTV.closed) {
+      ventanaTV.focus();
+      return;
+    }
+    // Quizá la abrió esta misma pestaña antes de recargarse: se busca por su nombre.
+    const ventana = window.open("", NOMBRE_VENTANA_TV);
+    if (ventana && ventana.location.href !== "about:blank") {
+      ventanaTV = ventana;
+      ventana.focus();
+      return;
+    }
+    ventana?.close();
+  } catch {}
+  onAviso?.("La pantalla grande está abierta, pero minimizada o tapada por otra ventana. Búscala en la barra de Windows, abajo.");
+}
+
+// Tras pulsar un botón con la TV ya abierta: si no se ve, se trae al frente; y
+// si en realidad estaba cerrada (o colgada), se abre de nuevo.
+function comprobarTV(aviso, onAviso) {
+  comprobaciones.forEach((id) => window.clearTimeout(id));
+  comprobaciones = [
+    window.setTimeout(() => {
+      try {
+        const respuesta = JSON.parse(localStorage.getItem(CLAVE_TV_RESPUESTA) || "null");
+        if (respuesta?.createdAt === aviso.createdAt && respuesta.visible === false) traerAlFrente(onAviso);
+      } catch {}
+    }, 700),
+    window.setTimeout(() => {
+      if (Number(localStorage.getItem(CLAVE_TV_VIVA) || 0) >= aviso.createdAt) return;
+      if (!abrirVentanaTV(onAviso)) onAviso?.("La pantalla grande estaba cerrada. Vuelve a pulsar el botón para abrirla.");
+    }, 3000),
+  ];
+}
+
 export function abrirPantallaGrande({ vista, onAviso } = {}) {
   if (typeof window === "undefined") return false;
+
+  let aviso = null;
 
   if (VISTAS_REPOSO.includes(vista)) {
     try {
@@ -128,14 +176,21 @@ export function abrirPantallaGrande({ vista, onAviso } = {}) {
     } catch {}
     // Se avisa ANTES de abrir: si la ventana es nueva, al cargar aplica este
     // último aviso guardado; si ya estaba abierta, cambia al instante.
-    enviarEventoDisplay("vista-reposo", { vista });
+    aviso = enviarEventoDisplay("vista-reposo", { vista });
   }
 
   // Si la pantalla grande ya está abierta (por ejemplo, con el acceso
   // directo "Pantalla grande" en pantalla completa), no se abre otra: basta
   // con el aviso de arriba para cambiarle la vista.
-  if (tvYaAbierta()) return true;
+  if (tvYaAbierta()) {
+    if (aviso) comprobarTV(aviso, onAviso);
+    return true;
+  }
 
+  return abrirVentanaTV(onAviso);
+}
+
+function abrirVentanaTV(onAviso) {
   const url = new URL(window.location.href);
   url.search = "?display=1";
   url.hash = "";
@@ -153,6 +208,7 @@ export function abrirPantallaGrande({ vista, onAviso } = {}) {
   } catch {}
 
   if (!ventana) return false;
+  ventanaTV = ventana;
 
   let esNueva = false;
   try {
