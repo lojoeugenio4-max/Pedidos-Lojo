@@ -36,6 +36,7 @@ export const GRUPOS_ESCENAS = [
       escena("joaqui", "El Joaqui · La ambulancia", "esc_joaqui.mp4"),
       escena("zanahoria", "Jose Luis y Rafa · La zanahoria", "esc_zanahoria.mp4"),
       escena("goleada", "Jose Luis y Rafa · La goleada", "esc_goleada.mp4"),
+      { ...escena("david", "David · Los tres capotazos", "esc_david.mp4"), nota: "El locutor ya va dentro del vídeo." },
       escena("valen", "Valen · El cortacésped", "esc_valen.mp4"),
       escena("elias_pista", "Elías · Agua para el Tacaño", "esc_elias_heroe.mp4"),
       escena("mijita_lon", "El Mijita · Lon por los aires", "esc_mijita_lon.mp4"),
