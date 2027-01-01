@@ -685,15 +685,23 @@ export default function BingoDrumStage({
   const [premioVisible, setPremioVisible] = useState(null);
   const ultimoPremioCelebradoRef = useRef(null);
   useEffect(() => {
-    if (!premioGanado?.nombre) return;
+    if (!premioGanado?.nombre) {
+      setPremioVisible(null); // empieza otro cliente
+      return;
+    }
     const clave = premioGanado.key || premioGanado.nombre;
     if (ultimoPremioCelebradoRef.current === clave) return;
     ultimoPremioCelebradoRef.current = clave;
     celebrarPremio(premioGanado.nombre);
     setPremioVisible(premioGanado.nombre);
+  }, [premioGanado]);
+  // Aparte: el aviso del premio llega dos veces a la TV y, si no, el segundo
+  // cancelaba este temporizador y el cartel se quedaba puesto.
+  useEffect(() => {
+    if (!premioVisible) return undefined;
     const oculto = window.setTimeout(() => setPremioVisible(null), 6000);
     return () => window.clearTimeout(oculto);
-  }, [premioGanado]);
+  }, [premioVisible]);
 
   const ultimoMensajeVozRef = useRef(null);
   useEffect(() => {

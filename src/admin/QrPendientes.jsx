@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../supabaseClient";
 import { suscribirseAQrLeidos } from "../utils/qrPendientesEvento";
+import { LOCA_CARRERA_ACTIVA } from "../utils/juegosActivos";
 
 // Mismo formato de QR que ya usa whatsappPedido.js (construirUrlQr): código
 // suelto (sin URL) para que lo lean bien tanto un móvil como un lector físico
@@ -236,7 +237,7 @@ async function cargarTodasLasListas() {
     supabase.rpc("admin_listar_qr_pendientes_sorteo"),
     supabase.rpc("admin_listar_qr_pendientes_cliente_mes"),
     supabase.rpc("admin_listar_qr_pendientes_lojopoly"),
-    supabase.rpc("admin_listar_qr_pendientes_carrera"),
+    LOCA_CARRERA_ACTIVA ? supabase.rpc("admin_listar_qr_pendientes_carrera") : { data: [] },
     supabase.rpc("admin_listar_qr_pendientes_hipodromo"),
   ]);
   if (principal.error) throw principal.error;
@@ -762,7 +763,7 @@ export default function QrPendientes({ onClienteSinMasQr } = {}) {
               <th style={th}>🔢 Sorteo</th>
               <th style={th}>🏆 Cliente mes</th>
               <th style={th}>🎲 LojoPoly</th>
-              <th style={th}>🏁 Carrera</th>
+              {LOCA_CARRERA_ACTIVA && <th style={th}>🏁 Carrera</th>}
               <th style={th}>🏇 Hipódromo</th>
               <th style={th}>QR</th>
               <th style={th}>Código QR</th>
@@ -772,7 +773,7 @@ export default function QrPendientes({ onClienteSinMasQr } = {}) {
           <tbody>
             {gruposFiltrados.length === 0 && !cargando && (
               <tr>
-                <td style={td} colSpan={13}>
+                <td style={td} colSpan={LOCA_CARRERA_ACTIVA ? 13 : 12}>
                   {filas.length === 0
                     ? "No hay ningún QR pendiente de leer ahora mismo."
                     : "Ningún cliente coincide con la búsqueda."}
@@ -834,15 +835,17 @@ export default function QrPendientes({ onClienteSinMasQr } = {}) {
                       <span style={celdaVacia}>—</span>
                     )}
                   </td>
-                  <td style={td}>
-                    {pedido.carrera_remaining > 0 ? (
-                      <span style={badgeCarrera} title="Tiradas de La Loca Carrera que hará al pasar el QR">
-                        {pedido.carrera_remaining}
-                      </span>
-                    ) : (
-                      <span style={celdaVacia}>—</span>
-                    )}
-                  </td>
+                  {LOCA_CARRERA_ACTIVA && (
+                    <td style={td}>
+                      {pedido.carrera_remaining > 0 ? (
+                        <span style={badgeCarrera} title="Tiradas de La Loca Carrera que hará al pasar el QR">
+                          {pedido.carrera_remaining}
+                        </span>
+                      ) : (
+                        <span style={celdaVacia}>—</span>
+                      )}
+                    </td>
+                  )}
                   <td style={td}>
                     {pedido.hipodromo_remaining > 0 ? (
                       <span style={badgeCarrera} title="Tiradas del Grand National que hará al pasar el QR">

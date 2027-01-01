@@ -11,7 +11,8 @@ import {
   desbloquearAudioSorteo,
   playSorteoDing,
 } from "../utils/sorteoSound";
-import { CLAVE_TV_RESPUESTA, leerVistaReposo } from "../utils/pantallaGrande";
+import { apuntarVistaReposo, CLAVE_TV_RESPUESTA } from "../utils/pantallaGrande";
+import { LOCA_CARRERA_ACTIVA, VISTA_POR_DEFECTO, VUELTA_AUTOMATICA_MS } from "../utils/juegosActivos";
 import CarreraClienteMes from "../components/clienteMes/CarreraClienteMes";
 import CarreraTableroTV from "../components/carrera/CarreraTableroTV";
 import { SirenaAltavozTV } from "../components/SirenaPedidos";
@@ -30,8 +31,17 @@ const CLAVE_CEREMONIA_VISTA = "lojo-tv-ceremonia-cliente-mes";
 const CEREMONIA_DIAS = 7;
 // La broma al líder ya se hizo en esta TV (y se queda en −50 hasta quitarla).
 const CLAVE_BROMA_HECHA = "lojo-tv-broma-lider-hecha";
-// Tras terminar los juegos de un cliente, segundos hasta volver a Cliente del mes.
-const VUELTA_A_CLIENTE_MES_MS = 20000;
+// Tras jugar un cliente al Grand National, lo que se ve su resultado antes de
+// seguir con los intermedios. (El resto de juegos espera VUELTA_AUTOMATICA_MS.)
+const FIN_HIPODROMO_MS = 20000;
+// Pantalla de la TV → vista, para apuntar cuál hay ahora en reposo.
+const VISTA_DE_ESTADO = {
+  "sorteo-reposo": "sorteo",
+  "clasificacion-reposo": "clasificacion",
+  "carrera-reposo": "carrera",
+  "hipodromo-reposo": "hipodromo",
+  "bingo-waiting": "bingo",
+};
 
 const PRODUCTOS_PUBLIC_URL =
   "https://bohlxagrtpjvqrgkonlo.supabase.co/storage/v1/object/public/productos";
@@ -65,10 +75,11 @@ function getPrizeImageUrl(premio) {
   return `${PRODUCTOS_PUBLIC_URL}/${value.replace(/^\/+/, "")}`;
 }
 
-// Qué se ve en la pantalla grande mientras no hay ningún cliente jugando: el
-// Bombo de Bingo (por defecto) o el Sorteo, según lo que se haya elegido en
-// "Pedidos recibidos" (ver utils/pantallaGrande.js).
-function estadoDeReposo(vista = leerVistaReposo()) {
+// Qué se ve en la pantalla grande mientras no hay ningún cliente jugando: la
+// vista por defecto (el Hipódromo, ver utils/juegosActivos.js) o lo que se
+// pulse en "Pedidos recibidos", que dura VUELTA_AUTOMATICA_MS.
+function estadoDeReposo(vista = VISTA_POR_DEFECTO) {
+  if (vista === "carrera" && !LOCA_CARRERA_ACTIVA) return estadoDeReposo();
   if (vista === "sorteo") return "sorteo-reposo";
   if (vista === "clasificacion") return "clasificacion-reposo";
   if (vista === "carrera") return "carrera-reposo";
@@ -310,6 +321,8 @@ export default function DisplayPage() {
 function DisplayPageContenido({ onOcupada }) {
   const [premios, setPremios] = useState([]);
   const [estado, setEstado] = useState(() => estadoDeReposo());
+  const estadoRef = useRef(estado);
+  estadoRef.current = estado;
   const [entrada, setEntrada] = useState(null);
   const [premioFinal, setPremioFinal] = useState(null);
   const [premioObjetivo, setPremioObjetivo] = useState(null);
@@ -451,9 +464,43 @@ function DisplayPageContenido({ onOcupada }) {
   // ¿Se está viendo un juego (y no una pantalla de reposo)?
   const juegoEnPantallaRef = useRef(false);
   const temporizadorVueltaRef = useRef(null);
+  // El cliente anterior ya ha terminado, pero su juego sigue en pantalla: al
+  // empezar el siguiente hay que limpiarlo.
+  const juegoTerminadoRef = useRef(false);
+  const [juegoTerminado, setJuegoTerminado] = useState(false);
+  function marcarTerminado(valor) {
+    juegoTerminadoRef.current = valor;
+    setJuegoTerminado(valor);
+  }
+  // Sube con cada aviso que llega del TPV: pone a cero la vuelta automática.
+  const [avisos, setAvisos] = useState(0);
   clienteMesTVRef.current = clienteMesTV.recargar;
-  const ocupada = !enReposo || Boolean(sorteoEnDirecto.directo || celebracionClienteMes || (ceremonia && estado === "clasificacion-reposo"));
+  // Con el resultado de un cliente que ya ha terminado, la sirena sí suena.
+  const ocupada = (!enReposo && !juegoTerminado) || Boolean(sorteoEnDirecto.directo || celebracionClienteMes || (ceremonia && estado === "clasificacion-reposo"));
   useEffect(() => onOcupada?.(ocupada), [ocupada, onOcupada]);
+
+  useEffect(() => {
+    if (VISTA_DE_ESTADO[estado]) apuntarVistaReposo(VISTA_DE_ESTADO[estado]);
+  }, [estado]);
+
+  // VUELTA AUTOMÁTICA: si en la TV hay cualquier otra cosa (Bingo, Cliente del
+  // mes, Sorteo…) y en 5 minutos no llega ningún aviso del TPV, se pone sola
+  // la vista por defecto. Nunca corta una celebración, los cofres del podio ni
+  // un sorteo en directo: los 5 minutos empiezan cuando acaban.
+  const enVistaPorDefecto = estado === estadoDeReposo() || estado === VISTA_POR_DEFECTO;
+  const enCelebracion = Boolean(sorteoEnDirecto.directo || celebracionClienteMes || (ceremonia && estado === "clasificacion-reposo"));
+  const volverAlDefectoRef = useRef(null);
+  volverAlDefectoRef.current = () => {
+    if (juegoTerminadoRef.current) limpiarJuego();
+    marcarTerminado(false);
+    juegoEnPantallaRef.current = false;
+    setEstado(estadoDeReposo());
+  };
+  useEffect(() => {
+    if (enVistaPorDefecto || enCelebracion) return undefined;
+    const t = window.setTimeout(() => volverAlDefectoRef.current?.(), VUELTA_AUTOMATICA_MS);
+    return () => window.clearTimeout(t);
+  }, [estado, avisos, enVistaPorDefecto, enCelebracion]);
   function terminarCelebracionClienteMes() {
     const actual = celebracionActualRef.current;
     if (actual?.broma) {
@@ -632,10 +679,27 @@ function DisplayPageContenido({ onOcupada }) {
     setPremios(data || []);
   }
 
+  // Borra de la pantalla todo lo del último juego.
+  function limpiarJuego() {
+    setEntrada(null);
+    setPremioFinal(null);
+    setPremioObjetivo(null);
+    setGirando(false);
+    setBingoNumbers([]);
+    setBingoTrigger(null);
+    setBingoRemaining(null);
+    setBingoModoRapido(false);
+    setPremioBingoGanado(null);
+    setMensajeVozFinal(null);
+  }
+
   function aplicarEvento(event) {
     if (!event?.type) return;
 
     const payload = event.payload || {};
+    // La Loca Carrera está cerrada: sus avisos no cambian la TV.
+    if (!LOCA_CARRERA_ACTIVA && (event.type === "carrera" || event.type === "carrera-tirada")) return;
+    setAvisos((n) => n + 1);
 
     // CLIENTE DEL MES: un cliente acaba de sumar puntos al pasar su QR.
     // Repetir la ceremonia del podio (botón de "Pedidos recibidos").
@@ -691,30 +755,32 @@ function DisplayPageContenido({ onOcupada }) {
       return;
     }
 
-    // Cualquier aviso nuevo cancela la vuelta automática a la carrera que
-    // estuviera pendiente.
+    // Cualquier aviso nuevo cancela el final del Grand National pendiente.
     if (temporizadorVueltaRef.current) {
       window.clearTimeout(temporizadorVueltaRef.current);
       temporizadorVueltaRef.current = null;
     }
 
-    // Fin de los juegos de un cliente ("waiting" del TPV): si en pantalla se
-    // estaba viendo un juego (Bingo, Sorteo, Ruleta), se deja tal cual 20
-    // segundos para que se vea el resultado y después la TV pasa sola a
-    // CLIENTE DEL MES. Con payload.inmediato (botón del TPV) pasa ya.
-    if (event.type === "waiting" && juegoEnPantallaRef.current && !payload.inmediato) {
+    // Fin de los juegos de un cliente ("waiting" del TPV). Lo que se esté
+    // viendo (Bingo, Sorteo, Cliente del mes…) se queda en pantalla y, si nadie
+    // juega en 5 minutos, vuelve solo el Hipódromo (ver VUELTA AUTOMÁTICA). Si
+    // se estaba jugando al Hipódromo, a los 20 segundos siguen sus intermedios.
+    // Con payload.inmediato (botón del TPV) se pasa ya a Cliente del mes.
+    if (event.type === "waiting" && !payload.inmediato) {
+      if (!juegoEnPantallaRef.current) return;
+      marcarTerminado(true);
       temporizadorVueltaRef.current = window.setTimeout(() => {
         temporizadorVueltaRef.current = null;
-        // Con el hipódromo elegido en "Pedidos recibidos" se vuelve a él (el
-        // speaker sigue narrando la carrera); si no, a Cliente del mes.
-        const vista = leerVistaReposo() === "hipodromo" ? "hipodromo" : "clasificacion";
-        aplicarEvento({ type: "vista-reposo", payload: { vista, automatica: true } });
-      }, VUELTA_A_CLIENTE_MES_MS);
+        if (estadoRef.current === "hipodromo") {
+          aplicarEvento({ type: "vista-reposo", payload: { vista: "hipodromo", automatica: true } });
+        }
+      }, FIN_HIPODROMO_MS);
       return;
     }
 
     if (event.type === "waiting" || event.type === "vista-reposo") {
       juegoEnPantallaRef.current = false;
+      marcarTerminado(false);
       // Pulsar a mano un botón de "Pedidos recibidos" (Cliente del mes,
       // Bingo...) mientras se ve la ceremonia del podio la corta y enseña
       // lo que se ha pulsado. (Para repetirla está «Cofres del podio».)
@@ -730,39 +796,20 @@ function DisplayPageContenido({ onOcupada }) {
           // sin localStorage: el botón no sabrá si la TV está tapada
         }
       }
-      // El TPV manda "waiting" cuando vuelve a estar listo para leer el
-      // siguiente código (botón "reiniciar", o tras un error). El reposo
-      // de la pantalla grande es el Bombo de Bingo, gane lo que gane el
-      // cliente anterior, salvo que en "Pedidos recibidos" se haya elegido
-      // el Sorteo. La Ruleta solo aparece mientras se está jugando de
-      // verdad (eventos "ready"/"spin"/"result").
-      //
       // "vista-reposo" es lo que manda "Pedidos recibidos" al pulsar
       // "Bombo de Bingo" o "Sorteo": cambia el reposo y lo muestra ya, sin
       // haber escaneado ningún QR.
-      setEstado(
-        event.type === "vista-reposo"
-          ? estadoDeReposo(payload.vista)
-          : payload.inmediato
-            ? estadoDeReposo("clasificacion")
-            : estadoDeReposo()
-      );
-      setEntrada(null);
-      setPremioFinal(null);
-      setPremioObjetivo(null);
-      setGirando(false);
-      setBingoNumbers([]);
-      setBingoTrigger(null);
-      setBingoRemaining(null);
-      setBingoModoRapido(false);
-      setPremioBingoGanado(null);
-      setMensajeVozFinal(null);
+      setEstado(estadoDeReposo(event.type === "vista-reposo" ? payload.vista : "clasificacion"));
+      limpiarJuego();
       return;
     }
 
     // A partir de aquí son avisos de un juego en marcha: la TV muestra el
     // juego (aunque estuviera en Cliente del mes).
     juegoEnPantallaRef.current = true;
+    // Empieza otro cliente: fuera lo que quedara del anterior.
+    if (juegoTerminadoRef.current) limpiarJuego();
+    marcarTerminado(false);
 
     if (event.type === "ready") {
       setEstado("ready");
@@ -919,8 +966,10 @@ function DisplayPageContenido({ onOcupada }) {
 
   function escucharEventos() {
     try {
-      const saved = localStorage.getItem(DISPLAY_EVENT_KEY);
-      if (saved) aplicarEvento(JSON.parse(saved));
+      // Al abrir la TV se recupera el último aviso, salvo que sea antiguo (p. ej.
+      // de ayer): entonces se queda en la vista por defecto.
+      const saved = JSON.parse(localStorage.getItem(DISPLAY_EVENT_KEY) || "null");
+      if (saved && Date.now() - (Number(saved.createdAt) || 0) < VUELTA_AUTOMATICA_MS) aplicarEvento(saved);
     } catch {}
 
     const onStorage = (event) => {

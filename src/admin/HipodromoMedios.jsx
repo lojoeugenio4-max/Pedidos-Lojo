@@ -6,7 +6,6 @@ import {
   GRUPOS_FRASES,
   GRUPOS_SONIDOS,
   MAX_MB,
-  MAX_SEGUNDOS_ESCENA,
   borrarDeGithub,
   borrarMedio,
   encender,
@@ -14,6 +13,7 @@ import {
   fechaSubida,
   hayClave,
   listarMedios,
+  maxSegundos,
   ponerClave,
   quitarOriginal,
   renombrar,
@@ -202,7 +202,7 @@ function Medios({ clave, onClave }) {
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }} role="tablist">
         {[
           ["escenas", "🎬 Vídeos de las escenas"],
-          ["conexion", "📡 La conexión (cuando nadie juega)"],
+          ["conexion", "📡 Tráiler y conexión (cuando nadie juega)"],
           ["sonidos", "🔊 Sonidos"],
           ["frases", "🎙️ Frases del locutor"],
         ].map(([id, t]) => (
@@ -397,7 +397,7 @@ function Subir({ hueco, hayOtros, ocupado, onSubir }) {
     <div style={{ ...version, background: "#ecfdf5", borderColor: "#a7f3d0" }}>
       <label style={campo}>
         <span>
-          ⬆️ Subir {esVideo ? "vídeo" : "audio"} nuevo{hueco.tipo === "escena" ? ` (máximo ${MAX_SEGUNDOS_ESCENA} segundos)` : ""}
+          ⬆️ Subir {esVideo ? "vídeo" : "audio"} nuevo{hueco.tipo === "escena" ? ` (máximo ${maxSegundos(hueco)} segundos)` : ""}
         </span>
         <input id={id} ref={refInput} type="file" accept={esVideo ? "video/mp4,video/webm" : "audio/*"} disabled={ocupado} onChange={(e) => setArchivo(e.target.files?.[0] || null)} />
       </label>

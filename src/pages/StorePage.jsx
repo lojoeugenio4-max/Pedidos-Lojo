@@ -8,6 +8,7 @@ import { notificarQrLeido } from "../utils/qrPendientesEvento";
 import { notificarPremioBingo } from "../utils/premiosBingoEvento";
 import { abrirPantallaGrande, tvYaAbierta } from "../utils/pantallaGrande";
 import { escucharFinTiradaCarrera } from "../utils/carreraCanal";
+import { LOCA_CARRERA_ACTIVA } from "../utils/juegosActivos";
 import HipodromoTPV from "../components/hipodromo/HipodromoTPV";
 import PedidosExportar from "../admin/PedidosExportar";
 import SirenaPedidos from "../components/SirenaPedidos";
@@ -1625,6 +1626,7 @@ export default function StorePage() {
 
   // ---------------- La Loca Carrera ----------------
   async function consultarCarrera(code) {
+    if (!LOCA_CARRERA_ACTIVA) return null;
     try {
       const { data, error } = await supabase.rpc("carrera_estado_qr", { p_code: code });
       if (error) throw error;

@@ -6,6 +6,7 @@ import LojoPoly from "./LojoPoly";
 import Carrera from "./Carrera";
 import Hipodromo from "./Hipodromo";
 import ReactivarCodigo from "./ReactivarCodigo";
+import { LOCA_CARRERA_ACTIVA } from "../utils/juegosActivos";
 
 export default function Promociones() {
   const [seccion, setSeccion] = useState("inicio");
@@ -61,13 +62,15 @@ export default function Promociones() {
             onClick={() => setSeccion("lojopoly")}
           />
 
-          <Tarjeta
-            icono="🏁"
-            titulo="La Loca Carrera"
-            descripcion="Carrera estilo Oca: tiradas por pedido, villanos, amigos, casillas de premio y premio final."
-            textoBoton="Configurar La Loca Carrera"
-            onClick={() => setSeccion("carrera")}
-          />
+          {LOCA_CARRERA_ACTIVA && (
+            <Tarjeta
+              icono="🏁"
+              titulo="La Loca Carrera"
+              descripcion="Carrera estilo Oca: tiradas por pedido, villanos, amigos, casillas de premio y premio final."
+              textoBoton="Configurar La Loca Carrera"
+              onClick={() => setSeccion("carrera")}
+            />
+          )}
 
           <Tarjeta
             icono="🏇"

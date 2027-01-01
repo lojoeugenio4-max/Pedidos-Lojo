@@ -255,7 +255,7 @@ function sorteaCastigo(V){const c=V.castigos;if(!c||!c.length)return V.n;let x=M
 let MEDIOS=[],APAGADOS=new Set(),QUITADOS=new Set(),firmaMedios='';const LOCAL={};
 const alAzar=a=>a[Math.floor(Math.random()*a.length)];
 const propios=(tipo,clave)=>MEDIOS.filter(m=>m.tipo===tipo&&m.clave===clave);
-function videoDe(S){const a=propios('escena',S.id).map(m=>LOCAL[m.id]||m.url);if(!APAGADOS.has('escena:'+S.id)||!a.length)a.push(S.video);return alAzar(a)}
+function videoDe(S){const a=propios('escena',S.id).map(m=>LOCAL[m.id]||m.url);if(!S.sinOriginal&&!APAGADOS.has('escena:'+S.id)||!a.length)a.push(S.video);return alAzar(a)}
 function ponerMedios(d){
   const f=JSON.stringify(d||{});if(f===firmaMedios)return;firmaMedios=f;
   MEDIOS=((d&&d.medios)||[]).filter(m=>m.activo&&m.url);APAGADOS=new Set((d&&d.apagados)||[]);QUITADOS=new Set((d&&d.quitados)||[]);
@@ -315,7 +315,7 @@ function reset(){
     racers.push({id:i,name:n,silk:SEDAS[i%SEDAS.length],cap:SEDAS[(i*5+3)%SEDAS.length],coat:PELAJES[i%PELAJES.length],pos,disp:pos,limpios:Math.floor(pos/12),activo:empezo,entra:empezo?0:1+Math.floor(r()*12),ganas:.3+r()*.5});
   }
   ponerNombresPrueba();visto={};
-  cerrarVideo();callarLocutor();volPublico(.045);
+  cerrarTrailer();cerrarVideo();callarLocutor();volPublico(.045);
   tiradas=0;state='empty';stT=0;plan=null;ganador=null;turno=0;esp=null;salidaDicha=false;nTiradas=0;cabeza=false;
   P={wx:0,y:0,rot:0,phase:0,pose:'stand',alpha:1,jx:0,jy:0,jr:0,thrown:false};
   msg=null;parts=[];hedgeShake={};dado={v:0,show:false,min:1,max:6,bono:0,rebufo:false};barra=null;pops=[];
@@ -474,7 +474,7 @@ const hacia=(p,v,t)=>p.setTargetAtTime(v,AC.currentTime,t);
 let ambT=0;
 function updateAmbiente(dt){
   if(!AC||AC.state!=='running'||!apartar)return;ambT+=dt;if(ambT<.08)return;ambT=0;
-  const voz=hablando(),sc=segCon(),mudo=silencio||document.hidden||!started&&!TV;
+  const voz=hablando(),sc=segCon(),mudo=silencio||document.hidden||TRA||!started&&!TV;
   const gr=sonidoDe('grada'),q=bucle('grada',gr,publico);if(q)hacia(q.g.gain,9*fuerza(gr),.4);
   hacia(apartar.gain,mudo?0:sc&&sc.tipo==='jingle'?.04:voz?.2:1,voz?.12:.6);
   const enShow=!!SH.tipo,corre=enShow?['peloton','setos','duelo','caida','llegada'].includes(SH.tipo):vid.hidden&&P&&P.pose==='gallop'&&['run','toTakeoff','especial','rivals','llegada'].includes(state);
@@ -482,7 +482,7 @@ function updateAmbiente(dt){
   if(h){hacia(h.g.gain,!corre||mudo?0:fuerza(ga)*(sc&&sc.tipo==='jingle'?.05:voz?.14:enShow?.75:.6),corre?.1:.12);hacia(h.s.playbackRate,enShow?Math.max(.6,SH.lento):1,.1)}
 }
 function gritoCaida(){
-  const b=sonidoDe('ay');if(!b||!AC||silencio||document.hidden||CON)return;
+  const b=sonidoDe('ay');if(!b||!AC||silencio||document.hidden||CON||TRA)return;
   const s=AC.createBufferSource(),g=AC.createGain();s.buffer=b;g.gain.value=Math.min(1,fuerza(b)*1.1);s.connect(g);g.connect(ambiente);s.start();
 }
 function callarLocutor(){CON=null;cartel=[];avisoS.hidden=true;vozFuentes.forEach(x=>{try{x.stop()}catch(_){}});vozFuentes=[];vozFin=0}
@@ -722,6 +722,7 @@ function fotoPremio(a){if(!a||!a.foto)return null;if(!FOTOS[a.foto]){const im=ne
 function mandarFin(){if(finMandado)return;finMandado=true;avisar('hip-fin',{id:tirada&&tirada.id})}
 function terminarTV(){state=tiradas>0&&actual?'idle':'empty';stT=0;esp=null;barra=null;dado.show=false;mandarFin()}
 function ponerCliente(c,pend){
+  cerrarTrailer();
   if(['especial','metaVideo'].includes(state))cerrarVideo();
   finBloque(false);callarLocutor();volPublico(.045);
   if(actual){actual.player=false;if(!actual.enLista&&!actual.pos)racers=racers.filter(r=>r!==actual)}
@@ -954,6 +955,7 @@ function finVillano(pos){
 }
 function probarEscena(id){
   if(state!=='idle'&&state!=='empty')return false;
+  cerrarTrailer();
   if(id==='regalo'){iniciarAudio();started=true;P.wx=13*UNIT;P.y=0;P.rot=0;P.pose='stand';P.alpha=1;dado.show=false;barra=null;plan=null;
     esp={t:'regalo',pos:13,clase:'premio',valor:1,txt:'Premio sorpresa',prueba:state};state='especial';stT=0;return true}
   const S=ESCENAS[id],trampa=S.heroe?Object.keys(ESCENAS).find(k=>(ESCENAS[k].heroes||[]).includes(id)&&!(S.despues&&ESCENAS[k].video)):id;
@@ -967,7 +969,7 @@ function probarEscena(id){
    Las piezas se cambian en Admin → Vídeos y audios → «La conexión» (frases conexion:jingle, :entrada, :diez y :explicacion). */
 const SPEAKER={activo:true,primero:8,pausa:600};
 const vs=document.getElementById('vidSpeaker'),avisoS=document.getElementById('avisoSpeaker');vs.hidden=true;
-let CON=null,spkT=0,spkEspera=SPEAKER.primero,ultimaCon=0,cartel=[],visto={};
+let TRA=null,CON=null,spkT=0,spkEspera=SPEAKER.primero,ultimaCon=0,cartel=[],visto={};
 if(TV)try{ultimaCon=Math.min(Date.now(),+localStorage.getItem('gnl_conexion')||0)}catch(_){}
 const enReposo=()=>state==='idle'||state==='empty';
 function apuntarConexion(t){ultimaCon=t;if(TV)try{localStorage.setItem('gnl_conexion',t)}catch(_){}}
@@ -981,7 +983,7 @@ function piezaPropia(k,hayOriginal){
 const PASOS=[['pedido',.32],['dado',.19],['seto',.22],['regalos',.27]];
 function conexion(){
   if(!AC||AC.state!=='running'||silencio||!enReposo())return false;
-  callarLocutor();
+  cerrarTrailer();callarLocutor();
   const seg=[];let t=AC.currentTime+.1;const t0=t;
   const suena=(b,directo)=>{if(directo){const s=AC.createBufferSource(),g=AC.createGain();s.buffer=b;g.gain.value=.75;s.connect(g);g.connect(AC.destination);s.start(t);vozFuentes.push(s)}else sonarVoz(b,t);t+=b.duration};
   const plano=(tipo,f)=>{const a=t;f();seg.push({tipo,a,z:t})};
@@ -1011,7 +1013,36 @@ const segCon=()=>CON&&(CON.seg.find(s=>AC.currentTime<s.z)||CON.seg[CON.seg.leng
 function finBloque(){if(!CON)return;callarLocutor();apuntarConexion(Date.now()-1000*Math.max(0,SPEAKER.pausa-120))}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)return;finBloque();if(apartar){hacia(apartar.gain,0,.1);if(bucles.galope)hacia(bucles.galope.g.gain,0,.05)}});
 document.addEventListener('click',e=>{if(CON&&e.target.closest('button:not([data-bloque])'))finBloque()},true);
+/* ---------- EL TRÁILER DE LOS INTERMEDIOS ----------
+   Los vídeos subidos en Admin → Vídeos y audios → «Tráiler del juego», a pantalla completa y con su sonido.
+   Sale al empezar el intermedio y después cada TRAILER.cada segundos; si hay varios, se turnan. Nunca a la vez que la
+   conexión: entre uno y otra pasan al menos TRAILER.hueco segundos de carrera. Si llega un cliente, se corta. */
+const TRAILER={primero:6,hueco:60,cada:300};
+let traT=0,traEspera=TRAILER.primero,ultimoTrailer=0,nTrailer=-1;
+if(TV)try{ultimoTrailer=Math.min(Date.now(),+localStorage.getItem('gnl_trailer')||0);nTrailer=+(localStorage.getItem('gnl_trailer_n')||-1)}catch(_){}
+/* en la prueba del Admin el juego tira solo: allí sale cuando no quedan tiradas */
+const puedeTrailer=()=>TV?enReposo()&&!actual:state==='empty';
+function empezarTrailer(){
+  const a=propios('escena','trailer');if(!a.length)return false;
+  nTrailer=(nTrailer+1)%a.length;const m=a[nTrailer];
+  callarLocutor();abrirVideo({id:'trailer_tv',video:LOCAL[m.id]||m.url,sonido:true});
+  TRA={t:0};return true;
+}
+function cerrarTrailer(){
+  if(!TRA)return;TRA=null;cerrarVideo();ultimoTrailer=Date.now();traT=0;traEspera=TRAILER.primero;spkT=0;spkEspera=TRAILER.hueco;
+  if(TV)try{localStorage.setItem('gnl_trailer',ultimoTrailer);localStorage.setItem('gnl_trailer_n',nTrailer)}catch(_){}
+}
+/* true = hay un tráiler en pantalla */
+function updateTrailer(dt){
+  if(TRA){TRA.t+=dt;if(!puedeTrailer()||finVideo(TRA.t))cerrarTrailer();return !!TRA}
+  if(!puedeTrailer()){traT=0;traEspera=TRAILER.primero;return false}
+  if(CON){traT=0;traEspera=TRAILER.hueco;return false}
+  if(!started||silencio||document.hidden||hablando())return false;
+  traT+=dt;
+  return traT>=traEspera&&Date.now()-ultimoTrailer>=TRAILER.cada*1000&&empezarTrailer();
+}
 function updateSpeaker(dt){
+  if(updateTrailer(dt))return;
   if(CON){
     if(!enReposo()||(TV&&actual)||!SPEAKER.activo||silencio)finBloque();
     else if(AC.currentTime>=CON.fin){CON=null;apuntarConexion(Date.now());spkT=0}
@@ -1828,7 +1859,7 @@ document.getElementById('btnPedido').addEventListener('click',e=>{
   if(state==='finished')return;started=true;iniciarAudio();callarLocutor();tiradas+=2;if(state==='empty'){state='idle';stT=0}setMsg('+2 TIRADAS','#e2b33c',1.2,58);e.currentTarget.blur();cv.focus();
 });
 document.getElementById('btnVictoria').addEventListener('click',e=>{cerrarVideo();const r=yo();r.pos=META;P.wx=META*UNIT+40;dado.show=false;barra=null;esp=null;ganar(r);e.currentTarget.blur();cv.focus()});
-document.getElementById('btnSonido').addEventListener('click',e=>{silencio=!silencio;e.currentTarget.textContent=silencio?'Activar narrador':'Silenciar narrador';if(silencio)callarLocutor();{const S=escenaActual();vid.muted=silencio||!(S&&S.sonido)}if(AC&&publico)publico.gain.setTargetAtTime(silencio?0:.045,AC.currentTime,.3);e.currentTarget.blur();cv.focus()});
+document.getElementById('btnSonido').addEventListener('click',e=>{silencio=!silencio;e.currentTarget.textContent=silencio?'Activar narrador':'Silenciar narrador';if(silencio)callarLocutor();{const S=escenaActual();vid.muted=silencio||!(TRA||S&&S.sonido)}if(AC&&publico)publico.gain.setTargetAtTime(silencio?0:.045,AC.currentTime,.3);e.currentTarget.blur();cv.focus()});
 for(const id in ESCENAS){const S=ESCENAS[id],b=document.createElement('button'),a=document.createElement('span'),c=document.createElement('small');
   b.type='button';b.className='sec';b.dataset.escena=id;const n=S.heroe||VILLANOS[S.v].nombre;
   a.textContent=n+' · '+S.titulo;c.textContent=S.video?'Con vídeo':'Falta el vídeo';if(S.video)c.className='ok';b.append(a,c);

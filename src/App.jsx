@@ -37,6 +37,7 @@ import MisNumerosSorteo from "./components/sorteo/MisNumerosSorteo";
 import { AvisoUltimoGanador, ListaGanadoresSorteo, useGanadoresSorteo } from "./components/sorteo/GanadoresSorteo";
 import LojoPolyJuego from "./components/lojopoly/LojoPolyJuego";
 import CarreraClienteMes from "./components/clienteMes/CarreraClienteMes";
+import { LOCA_CARRERA_ACTIVA } from "./utils/juegosActivos";
 import PremioClienteMes from "./components/clienteMes/PremioClienteMes";
 import RecordatorioNovedades from "./components/RecordatorioNovedades";
 import { cargarNovedadesVigentes } from "./utils/novedades";
@@ -4504,7 +4505,7 @@ export default function App() {
     // La Loca Carrera: igual que el Sorteo, el servidor decide las tiradas
     // (cajas de artículos distintos, todos o por departamentos, máximo por
     // pedido y por día, carrera en juego). Solo cuentan las cajas.
-    if (!clienteToken) return null;
+    if (!clienteToken || !LOCA_CARRERA_ACTIVA) return null;
 
     const items = itemsPedido
       .map((item) => ({

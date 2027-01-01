@@ -10,6 +10,8 @@
 // por eso se comunican por localStorage + BroadcastChannel, igual que ya hace
 // StorePage con Ruleta/Bingo/Sorteo.
 
+import { LOCA_CARRERA_ACTIVA, VISTA_POR_DEFECTO } from "./juegosActivos";
+
 export const DISPLAY_EVENT_KEY = "lojo-ruleta-display-event";
 export const DISPLAY_CHANNEL = "lojo-ruleta-display";
 export const VISTA_REPOSO_KEY = "lojo-tv-vista-reposo";
@@ -17,18 +19,25 @@ const NOMBRE_VENTANA_TV = "lojo-tv-grande";
 
 // Vistas que se pueden dejar en la pantalla grande mientras no hay ningún
 // cliente jugando.
-export const VISTAS_REPOSO = ["bingo", "sorteo", "clasificacion", "carrera", "hipodromo"];
+export const VISTAS_REPOSO = ["bingo", "sorteo", "clasificacion", ...(LOCA_CARRERA_ACTIVA ? ["carrera"] : []), "hipodromo"];
 
-// Qué se muestra en la TV entre cliente y cliente. Por defecto el Bombo de
-// Bingo (como siempre); si en "Pedidos recibidos" se elige el Sorteo, se
-// queda en el Sorteo hasta que se vuelva a elegir el Bombo.
+// Qué hay ahora en la TV entre cliente y cliente (lo apunta la propia TV, ver
+// DisplayPage.jsx). Sirve para marcar el botón en "Pedidos recibidos". La TV
+// siempre vuelve sola a VISTA_POR_DEFECTO (utils/juegosActivos.js).
 export function leerVistaReposo() {
   try {
     const vista = localStorage.getItem(VISTA_REPOSO_KEY);
-    // Por defecto, Cliente del mes.
-    return VISTAS_REPOSO.includes(vista) ? vista : "clasificacion";
+    return VISTAS_REPOSO.includes(vista) ? vista : VISTA_POR_DEFECTO;
   } catch {
-    return "clasificacion";
+    return VISTA_POR_DEFECTO;
+  }
+}
+
+export function apuntarVistaReposo(vista) {
+  try {
+    if (localStorage.getItem(VISTA_REPOSO_KEY) !== vista) localStorage.setItem(VISTA_REPOSO_KEY, vista);
+  } catch {
+    // sin localStorage: el botón marcado puede no coincidir con la TV
   }
 }
 

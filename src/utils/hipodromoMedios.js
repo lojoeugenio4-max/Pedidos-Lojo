@@ -10,6 +10,7 @@ import { supabaseStorage } from "../supabaseStorageClient";
 const ALMACEN = "hipodromo";
 export const MAX_MB = 50;
 export const MAX_SEGUNDOS_ESCENA = 60;
+export const maxSegundos = (hueco) => hueco.maxSegundos || MAX_SEGUNDOS_ESCENA;
 const R = "/hipodromo/";
 
 export const urlMedio = (archivo) => supabaseStorage.storage.from(ALMACEN).getPublicUrl(archivo).data.publicUrl;
@@ -136,6 +137,17 @@ export const GRUPOS_FRASES = [
 const pieza = (clave, titulo, nota, originales = []) => ({ ...momento(`conexion:${clave}`, titulo, originales), nota, sinNombre: true });
 export const GRUPOS_CONEXION = [
   {
+    titulo: "🎞️ Tráiler de los intermedios",
+    huecos: [
+      {
+        ...escena("trailer", "Tráiler del juego", ""),
+        originales: [],
+        maxSegundos: 180,
+        nota: "Sale a pantalla completa y con su sonido cuando nadie juega: al empezar el intermedio y después cada 5 minutos. Entre uno y otro se ve la carrera y suena la conexión. Si subes varios, se turnan. Si llega un cliente, se corta al momento.",
+      },
+    ],
+  },
+  {
     titulo: "📡 La conexión, por orden",
     huecos: [
       pieza("jingle", "1. El jingle", "Suena al empezar la conexión y también, entero, cada vez que se abre un regalo.", [["Ven a Cash Lojo, que te va a gustar. Llena tu carro, llena tu hogar…", "/hipodromo/con_jingle.mp3"]]),
@@ -256,7 +268,7 @@ export async function subirMedio(clave, hueco, archivo, { nombre, conNombre = "n
   if (!archivo.type.startsWith(esVideo ? "video/" : "audio/")) throw new Error(esVideo ? "Elige un archivo de vídeo (MP4)." : "Elige un archivo de audio (MP3).");
   if (archivo.size > MAX_MB * 1024 * 1024) throw new Error(`Pesa ${Math.round(archivo.size / 1048576)} MB y el máximo son ${MAX_MB} MB.`);
   const segundos = await medir(archivo, esVideo);
-  if (hueco.tipo === "escena" && segundos > MAX_SEGUNDOS_ESCENA) throw new Error(`Dura ${Math.round(segundos)} segundos y una escena puede durar como mucho ${MAX_SEGUNDOS_ESCENA}.`);
+  if (hueco.tipo === "escena" && segundos > maxSegundos(hueco)) throw new Error(`Dura ${Math.round(segundos)} segundos y puede durar como mucho ${maxSegundos(hueco)}.`);
   const ext = (archivo.name.split(".").pop() || "").toLowerCase().replace(/[^a-z0-9]/g, "") || (esVideo ? "mp4" : "mp3");
   // Nombre siempre distinto: así la TV nunca enseña uno viejo guardado.
   const ruta = `${hueco.tipo}_${hueco.clave.replace(/[^a-z0-9_]/g, "_")}_${Date.now()}.${ext}`;

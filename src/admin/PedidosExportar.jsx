@@ -16,7 +16,8 @@ import QrPendientes, {
 import { RegalosVista, useRegalos, leerClienteRegalos, limpiarClienteRegalos } from "./Regalos";
 import SirenaPedidos from "../components/SirenaPedidos";
 import { HORA_INICIO, activarSirena, probarSirena, sirenaActivada } from "../utils/sirenaPedidos";
-import { abrirPantallaGrande, enviarEventoDisplay, leerVistaReposo } from "../utils/pantallaGrande";
+import { abrirPantallaGrande, enviarEventoDisplay, leerVistaReposo, VISTA_REPOSO_KEY } from "../utils/pantallaGrande";
+import { LOCA_CARRERA_ACTIVA } from "../utils/juegosActivos";
 import {
   cargarUbicacionesPorArticulo,
   ordenarLineasPedido,
@@ -171,6 +172,14 @@ export default function PedidosExportar() {
   // Pantalla grande (TV): qué se deja mostrando entre cliente y cliente y
   // aviso si el navegador bloquea la ventana.
   const [vistaTV, setVistaTV] = useState(leerVistaReposo);
+  // La TV vuelve sola al Hipódromo: se marca siempre el botón de lo que se ve.
+  useEffect(() => {
+    const alCambiar = (e) => {
+      if (e.key === VISTA_REPOSO_KEY) setVistaTV(leerVistaReposo());
+    };
+    window.addEventListener("storage", alCambiar);
+    return () => window.removeEventListener("storage", alCambiar);
+  }, []);
   const [avisoTV, setAvisoTV] = useState("");
   const [sirena, setSirena] = useState(sirenaActivada);
   const [avisoMonitorTV, setAvisoMonitorTV] = useState("");
@@ -802,13 +811,15 @@ export default function PedidosExportar() {
         >
           🏆 Cliente del mes
         </button>
-        <button
-          type="button"
-          style={botonPantallaGrande(vistaTV === "carrera", "#ea580c")}
-          onClick={(evento) => manejarAbrirPantallaGrande(evento, "carrera")}
-        >
-          🏁 Loca Carrera
-        </button>
+        {LOCA_CARRERA_ACTIVA && (
+          <button
+            type="button"
+            style={botonPantallaGrande(vistaTV === "carrera", "#ea580c")}
+            onClick={(evento) => manejarAbrirPantallaGrande(evento, "carrera")}
+          >
+            🏁 Loca Carrera
+          </button>
+        )}
         <button
           type="button"
           style={botonPantallaGrande(vistaTV === "hipodromo", "#0d3324")}
@@ -828,7 +839,8 @@ export default function PedidosExportar() {
           🎁 Cofres del podio
         </button>
         <span style={textoPantallaGrande}>
-          Se queda en pantalla entre cliente y cliente. Pasando un QR, cambia sola al juego de ese cliente.
+          Por defecto se ve el Hipódromo. Si pones otra cosa, o un cliente juega a otro juego, a los 5 minutos sin jugar vuelve solo
+          el Hipódromo.
         </span>
       </div>
       <div style={bloquePantallaGrande}>
