@@ -143,7 +143,7 @@ export const GRUPOS_CONEXION = [
         ...escena("trailer", "Tráiler del juego", ""),
         originales: [],
         maxSegundos: 180,
-        nota: "Sale a pantalla completa y con su sonido cuando nadie juega: al empezar el intermedio y después cada 5 minutos. Entre uno y otro se ve la carrera y suena la conexión. Si subes varios, se turnan. Si llega un cliente, se corta al momento.",
+        nota: "Sale a pantalla completa y con su sonido cuando nadie juega: se va alternando con la conexión (tráiler, carrera, conexión, carrera, tráiler…). Si subes varios, se turnan. Si llega un cliente, se corta al momento.",
       },
     ],
   },

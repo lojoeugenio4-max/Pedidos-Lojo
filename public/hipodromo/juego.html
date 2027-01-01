@@ -1015,8 +1015,9 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)return;fin
 document.addEventListener('click',e=>{if(CON&&e.target.closest('button:not([data-bloque])'))finBloque()},true);
 /* ---------- EL TRÁILER DE LOS INTERMEDIOS ----------
    Los vídeos subidos en Admin → Vídeos y audios → «Tráiler del juego», a pantalla completa y con su sonido.
-   Sale al empezar el intermedio y después cada TRAILER.cada segundos; si hay varios, se turnan. Nunca a la vez que la
-   conexión: entre uno y otra pasan al menos TRAILER.hueco segundos de carrera. Si llega un cliente, se corta. */
+   EL TRÁILER Y LA CONEXIÓN SE ALTERNAN: tráiler, carrera, conexión, carrera, tráiler… Entre uno y otra pasa la mitad de
+   SPEAKER.pausa (con 10 minutos en el Admin, 5). Si no puede haber conexión (speaker apagado, carrera sin empezar o sin
+   sonido), sale solo el tráiler cada TRAILER.cada segundos. Si hay varios, se turnan. Si llega un cliente, se corta. */
 const TRAILER={primero:6,hueco:60,cada:300};
 let traT=0,traEspera=TRAILER.primero,ultimoTrailer=0,nTrailer=-1;
 if(TV)try{ultimoTrailer=Math.min(Date.now(),+localStorage.getItem('gnl_trailer')||0);nTrailer=+(localStorage.getItem('gnl_trailer_n')||-1)}catch(_){}
@@ -1032,6 +1033,9 @@ function cerrarTrailer(){
   if(!TRA)return;TRA=null;cerrarVideo();ultimoTrailer=Date.now();traT=0;traEspera=TRAILER.primero;spkT=0;spkEspera=TRAILER.hueco;
   if(TV)try{localStorage.setItem('gnl_trailer',ultimoTrailer);localStorage.setItem('gnl_trailer_n',nTrailer)}catch(_){}
 }
+const hayConexion=()=>SPEAKER.activo&&!!AC&&AC.state==='running'&&!!NARR.sp_2&&!!NARR.loc_con_regalos;
+const tocaConexion=()=>!propios('escena','trailer').length||(ultimoTrailer>ultimaCon&&Date.now()-ultimoTrailer>=SPEAKER.pausa*500);
+const tocaTrailer=()=>hayConexion()?ultimoTrailer<=ultimaCon&&Date.now()-ultimaCon>=SPEAKER.pausa*500:Date.now()-ultimoTrailer>=TRAILER.cada*1000;
 /* true = hay un tráiler en pantalla */
 function updateTrailer(dt){
   if(TRA){TRA.t+=dt;if(!puedeTrailer()||finVideo(TRA.t))cerrarTrailer();return !!TRA}
@@ -1039,7 +1043,7 @@ function updateTrailer(dt){
   if(CON){traT=0;traEspera=TRAILER.hueco;return false}
   if(!started||silencio||document.hidden||hablando())return false;
   traT+=dt;
-  return traT>=traEspera&&Date.now()-ultimoTrailer>=TRAILER.cada*1000&&empezarTrailer();
+  return traT>=traEspera&&tocaTrailer()&&empezarTrailer();
 }
 function updateSpeaker(dt){
   if(updateTrailer(dt))return;
@@ -1051,7 +1055,7 @@ function updateSpeaker(dt){
   if((TV&&actual)||!enReposo()){spkT=0;spkEspera=SPEAKER.primero;return}   /* con un cliente delante, el speaker espera */
   if(!started||!SPEAKER.activo||silencio||hablando())return;
   spkT+=dt;
-  if(spkT>=spkEspera&&Date.now()-ultimaCon>=SPEAKER.pausa*1000&&NARR.sp_2&&NARR.loc_con_regalos){spkT=0;conexion()}
+  if(spkT>=spkEspera&&Date.now()-ultimaCon>=SPEAKER.pausa*1000&&hayConexion()&&tocaConexion()){spkT=0;conexion()}
 }
 function camX(){return Math.max(-260,P.wx-HX)}
 /* ---------- escenario lateral ---------- */
