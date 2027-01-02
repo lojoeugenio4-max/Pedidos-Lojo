@@ -1079,11 +1079,23 @@ function pedirTrailer(){
   decir();
 }
 let esperaTrailer=0;
+/* el navegador no deja sonar hasta que alguien hace clic en esta pantalla (también tras un F5). Si el tráiler ha empezado
+   callado, recupera el sonido en cuanto se pueda, sin volver a empezar */
+function sonidoTrailer(){
+  if(!vid.muted||silencio)return;
+  const ua=navigator.userActivation;
+  if(TRA.sinPermiso){if(!(ua&&ua.hasBeenActive))return;TRA.sinPermiso=false}
+  if(!(ua&&ua.hasBeenActive)&&!(AC&&AC.state==='running'))return;
+  vid.muted=false;const T=TRA;
+  if(vid.paused&&!vid.ended)vid.play().catch(()=>{if(TRA!==T)return;T.sinPermiso=true;vid.muted=true;vid.play().catch(()=>{})});
+  contarTrailer('sale',{mudo:false});
+}
 /* true = hay un tráiler en pantalla */
 function updateTrailer(dt){
   if(TRA){
     TRA.t+=dt;const tv=vid.currentTime;if(tv!==TRA.tv||vid.ended){TRA.tv=tv;TRA.parado=0}else TRA.parado+=dt;
     if(!TRA.visto&&vid.currentTime>.3){TRA.visto=true;if(TV)try{localStorage.setItem('gnl_trailer',Date.now())}catch(_){}contarTrailer('sale',{mudo:vid.muted})}
+    sonidoTrailer();
     if(!puedeTrailer()||TRA.parado>6||finVideo(TRA.t))cerrarTrailer();return !!TRA}
   if(!puedeTrailer()){traT=0;traEspera=TRAILER.primero;return false}
   if(CON){traT=0;traEspera=TRAILER.primero;return false}
@@ -1949,7 +1961,7 @@ if(!TV){
 if(TV){
   started=true;iniciarAudio();
   const avisoSon=document.getElementById('avisoSonido');let mudo=0;
-  setInterval(()=>{if(!AC)return;if(AC.state==='suspended')AC.resume().catch(()=>{});if(AC.state==='running'&&mudo>1){spkT=0;spkEspera=2}mudo=AC.state==='running'?0:mudo+1;avisoSon.hidden=mudo<4},1000);
+  setInterval(()=>{if(!AC)return;if(AC.state==='suspended')AC.resume().catch(()=>{});if(AC.state==='running'&&mudo>1){spkT=0;spkEspera=2}mudo=AC.state==='running'?0:mudo+1;avisoSon.hidden=mudo<4&&!(TRA&&TRA.visto&&vid.muted)},1000);
   addEventListener('message',e=>{
     if(e.origin!==location.origin||!e.data)return;const m=e.data;
     if(m.tipo==='hip-datos')aplicarDatos(m.datos);
