@@ -18,6 +18,7 @@ import SirenaPedidos from "../components/SirenaPedidos";
 import { HORA_INICIO, activarSirena, probarSirena, sirenaActivada } from "../utils/sirenaPedidos";
 import { abrirPantallaGrande, enviarEventoDisplay, leerVistaReposo, VISTA_REPOSO_KEY } from "../utils/pantallaGrande";
 import { LOCA_CARRERA_ACTIVA } from "../utils/juegosActivos";
+import { usePonerTrailer } from "../utils/trailerTV";
 import {
   cargarUbicacionesPorArticulo,
   ordenarLineasPedido,
@@ -181,6 +182,7 @@ export default function PedidosExportar() {
     return () => window.removeEventListener("storage", alCambiar);
   }, []);
   const [avisoTV, setAvisoTV] = useState("");
+  const trailer = usePonerTrailer();
   const [sirena, setSirena] = useState(sirenaActivada);
   const [avisoMonitorTV, setAvisoMonitorTV] = useState("");
 
@@ -829,6 +831,20 @@ export default function PedidosExportar() {
         </button>
         <button
           type="button"
+          style={{ ...botonPantallaGrande(false, "#1d4ed8"), opacity: trailer.esperando ? 0.6 : 1 }}
+          disabled={trailer.esperando}
+          onClick={(evento) => {
+            evento.currentTarget.blur(); // el Enter del lector de QR no debe volver a pulsarlo
+            setAvisoMonitorTV("");
+            setAvisoTV("");
+            trailer.poner(setAvisoMonitorTV);
+          }}
+          title="Pone ahora mismo el tráiler del Grand National en la pantalla grande"
+        >
+          {trailer.esperando ? "🎞️ Poniéndolo..." : "🎞️ Tráiler"}
+        </button>
+        <button
+          type="button"
           style={botonPantallaGrande(false, "#b45309")}
           onClick={(evento) => {
             manejarAbrirPantallaGrande(evento, "clasificacion");
@@ -872,6 +888,7 @@ export default function PedidosExportar() {
         </span>
       </div>
       {avisoTV && <div style={cajaError}>{avisoTV}</div>}
+      {trailer.aviso && <div style={trailer.aviso.ok ? avisoTrailerOk : cajaError}>{trailer.aviso.texto}</div>}
       {avisoMonitorTV && <div style={avisoNavegador}>{avisoMonitorTV}</div>}
 
       <div style={filtrosEstado}>
@@ -1402,6 +1419,8 @@ const botonPantallaGrande = (activo, color) => ({
   fontSize: "14px",
   cursor: "pointer",
 });
+
+const avisoTrailerOk = { padding: "10px 14px", borderRadius: "10px", background: "#ecfdf5", color: "#065f46", fontWeight: 700, fontSize: "14px" };
 
 const filtrosEstado = { display: "flex", gap: "8px" };
 

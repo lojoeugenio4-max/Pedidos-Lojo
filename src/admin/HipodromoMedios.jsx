@@ -20,7 +20,7 @@ import {
   quedanOriginales,
   subirMedio,
 } from "../utils/hipodromoMedios";
-import { enviarHipodromo, escucharHipodromo } from "../utils/hipodromoCanal";
+import { usePonerTrailer } from "../utils/trailerTV";
 
 // 🎬 Vídeos y audios del hipódromo: cambiar los que hay, añadir versiones que
 // se alternan, las piezas de la conexión y frases del locutor. Con clave
@@ -357,46 +357,15 @@ function Version({ texto, etiqueta, detalle, src, esVideo, on, ocupado, bloquead
 }
 
 // Pone el tráiler en la TV en el momento y dice qué ha pasado de verdad.
-const ESTADOS_TRAILER = {
-  sin: ["⚠️ La TV está abierta, pero no tiene ningún tráiler encendido. Súbelo aquí abajo o enciéndelo.", false],
-  ocupada: ["Hay un cliente jugando en el Hipódromo. Prueba cuando termine.", false],
-  falla: ["⚠️ La TV no ha podido reproducir el vídeo. Bórralo y vuelve a subirlo en MP4.", false],
-  nada: ["⚠️ La TV no contesta. Comprueba que la pantalla grande esté abierta en este ordenador y en el Hipódromo, y recárgala con F5.", false],
-};
 function ProbarTrailer() {
-  const [resultado, setResultado] = useState(null);
-  const [esperando, setEsperando] = useState(false);
-  const [ultima, setUltima] = useState(leerUltimoTrailer);
-  const tope = useRef(null);
-  useEffect(() => {
-    const dejar = escucharHipodromo((m) => {
-      if (m.tipo !== "trailer-estado") return;
-      window.clearTimeout(tope.current);
-      setEsperando(false);
-      setUltima(leerUltimoTrailer());
-      setResultado(m.estado === "sale" ? [m.mudo ? "✅ El tráiler se está viendo en la TV, pero sin sonido: haz clic una vez en la pantalla grande." : "✅ El tráiler está saliendo ahora en la TV.", true] : ESTADOS_TRAILER[m.estado]);
-    });
-    return () => {
-      dejar();
-      window.clearTimeout(tope.current);
-    };
-  }, []);
-  function probar() {
-    setResultado(null);
-    setEsperando(true);
-    enviarHipodromo("trailer-ya");
-    tope.current = window.setTimeout(() => {
-      setEsperando(false);
-      setResultado(ESTADOS_TRAILER.nada);
-    }, 20000);
-  }
+  const { poner, esperando, aviso } = usePonerTrailer();
   return (
     <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
-      <button type="button" style={boton} onClick={probar} disabled={esperando}>
+      <button type="button" style={boton} onClick={() => poner()} disabled={esperando}>
         {esperando ? "Poniéndolo en la TV..." : "📺 Ponerlo ahora en la TV"}
       </button>
-      <span style={{ fontSize: 14, color: "#374151" }}>Última vez que salió en la TV de este ordenador: <strong>{ultima}</strong></span>
-      {resultado && <div style={{ ...(resultado[1] ? avisoOk : avisoError), flexBasis: "100%" }}>{resultado[0]}</div>}
+      <span style={{ fontSize: 14, color: "#374151" }}>Última vez que salió en la TV de este ordenador: <strong>{leerUltimoTrailer()}</strong></span>
+      {aviso && <div style={{ ...(aviso.ok ? avisoOk : avisoError), flexBasis: "100%" }}>{aviso.texto}</div>}
     </div>
   );
 }

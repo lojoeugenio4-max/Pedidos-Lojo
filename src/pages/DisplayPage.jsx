@@ -12,6 +12,7 @@ import {
   playSorteoDing,
 } from "../utils/sorteoSound";
 import { apuntarVistaReposo, CLAVE_TV_RESPUESTA } from "../utils/pantallaGrande";
+import { enviarHipodromo } from "../utils/hipodromoCanal";
 import { LOCA_CARRERA_ACTIVA, VISTA_POR_DEFECTO, VUELTA_AUTOMATICA_MS } from "../utils/juegosActivos";
 import CarreraClienteMes from "../components/clienteMes/CarreraClienteMes";
 import CarreraTableroTV from "../components/carrera/CarreraTableroTV";
@@ -322,6 +323,7 @@ function DisplayPageContenido({ onOcupada }) {
   const [premios, setPremios] = useState([]);
   const [estado, setEstado] = useState(() => estadoDeReposo());
   const estadoRef = useRef(estado);
+  const ocupadaRef = useRef(false); // hay un cliente jugando o una celebración
   estadoRef.current = estado;
   const [entrada, setEntrada] = useState(null);
   const [premioFinal, setPremioFinal] = useState(null);
@@ -478,6 +480,7 @@ function DisplayPageContenido({ onOcupada }) {
   // Con el resultado de un cliente que ya ha terminado, la sirena sí suena.
   const ocupada = (!enReposo && !juegoTerminado) || Boolean(sorteoEnDirecto.directo || celebracionClienteMes || (ceremonia && estado === "clasificacion-reposo"));
   useEffect(() => onOcupada?.(ocupada), [ocupada, onOcupada]);
+  ocupadaRef.current = ocupada;
 
   useEffect(() => {
     if (VISTA_DE_ESTADO[estado]) apuntarVistaReposo(VISTA_DE_ESTADO[estado]);
@@ -699,6 +702,13 @@ function DisplayPageContenido({ onOcupada }) {
     const payload = event.payload || {};
     // La Loca Carrera está cerrada: sus avisos no cambian la TV.
     if (!LOCA_CARRERA_ACTIVA && (event.type === "carrera" || event.type === "carrera-tirada")) return;
+    // Botón «Tráiler»: se pasa al Hipódromo, salvo que haya un cliente jugando.
+    // Después el tráiler lo pone HipodromoTV.
+    if (event.type === "trailer") {
+      if (ocupadaRef.current || (juegoEnPantallaRef.current && !juegoTerminadoRef.current)) enviarHipodromo("trailer-estado", { estado: "ocupada" });
+      else aplicarEvento({ ...event, type: "vista-reposo", payload: { vista: "hipodromo" } });
+      return;
+    }
     setAvisos((n) => n + 1);
 
     // CLIENTE DEL MES: un cliente acaba de sumar puntos al pasar su QR.

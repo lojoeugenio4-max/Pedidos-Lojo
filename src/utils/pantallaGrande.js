@@ -199,6 +199,15 @@ export function abrirPantallaGrande({ vista, onAviso } = {}) {
   return abrirVentanaTV(onAviso);
 }
 
+// Botón «Tráiler»: prepara la TV en el Hipódromo (si está cerrada, la abre). Con
+// la TV abierta decide ella: si hay un cliente jugando, no se le corta.
+export function abrirParaTrailer(onAviso) {
+  if (!tvYaAbierta()) return abrirPantallaGrande({ vista: VISTA_HIPODROMO, onAviso });
+  comprobarTV(enviarEventoDisplay("trailer"), onAviso);
+  return true;
+}
+const VISTA_HIPODROMO = "hipodromo";
+
 function abrirVentanaTV(onAviso) {
   const url = new URL(window.location.href);
   url.search = "?display=1";

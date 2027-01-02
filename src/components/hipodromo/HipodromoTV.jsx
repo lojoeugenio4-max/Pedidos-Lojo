@@ -105,7 +105,7 @@ export default function HipodromoTV({ cliente = null, tirada = null }) {
         mandarTirada();
       }
       if (m.tipo === "hip-boton") enviarHipodromo("boton-tv");
-      if (m.tipo === "hip-trailer-estado") enviarHipodromo("trailer-estado", { estado: m.estado, mudo: m.mudo });
+      if (m.tipo === "hip-trailer-estado") enviarHipodromo("trailer-estado", { estado: m.estado, mudo: m.mudo, pc: m.pc });
       if (m.tipo === "hip-salto") enviarHipodromo("salto", { id: m.id, resultado: m.resultado });
       if (m.tipo === "hip-fin") {
         enviarHipodromo("fin", { id: m.id });

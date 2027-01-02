@@ -264,9 +264,20 @@ function ponerMedios(d){
 /* se bajan enteros antes de necesitarlos, para que no se corten en la TV */
 let bajando=false;
 async function bajarMedios(){if(bajando)return;bajando=true;
-  for(let i=0;i<MEDIOS.length;i++){const m=MEDIOS[i];if(m.tipo!=='escena'||LOCAL[m.id])continue;
-    try{const r=await fetch(m.url);if(r.ok)LOCAL[m.id]=URL.createObjectURL(await r.blob())}catch(_){}}
+  /* los tráilers pesan mucho: van los últimos, para no frenar las escenas */
+  const vistos={};for(let m;(m=MEDIOS.filter(q=>q.tipo==='escena'&&!LOCAL[q.id]&&!vistos[q.id]).sort((a,b)=>(a.clave==='trailer')-(b.clave==='trailer'))[0]);){vistos[m.id]=1;await bajarUno(m)}
   bajando=false}
+const BAJADA={};
+function bajarUno(m,alBajar){
+  const B=BAJADA[m.id]||(BAJADA[m.id]={pc:0,p:null});
+  if(!B.p)B.p=(async()=>{
+    try{const r=await fetch(m.url);if(!r.ok)return false;
+      const total=+r.headers.get('content-length')||0,trozos=[];let n=0;
+      if(!r.body||!r.body.getReader)LOCAL[m.id]=URL.createObjectURL(await r.blob());
+      else{const l=r.body.getReader();for(let x;!(x=await l.read()).done;){trozos.push(x.value);n+=x.value.length;B.pc=total?Math.min(99,Math.round(100*n/total)):0}
+        LOCAL[m.id]=URL.createObjectURL(new Blob(trozos,{type:r.headers.get('content-type')||'video/mp4'}))}
+      return true}catch(_){return false}finally{B.p=null}})();
+  return B.p}
 const frasePedida={};
 function cargarFrasesPropias(){if(!AC)return;MEDIOS.filter(m=>m.tipo==='frase'&&!frasePedida[m.id]).forEach(m=>{frasePedida[m.id]=1;
   fetch(m.url).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>AC.decodeAudioData(b)).then(b=>{NARR['loc_@'+m.id]=b}).catch(()=>{delete frasePedida[m.id]})})}
@@ -1024,7 +1035,9 @@ let pieza={que:'',t:0,corte:false};
 if(TV)try{pieza={...pieza,...JSON.parse(localStorage.getItem('gnl_pieza')||'{}')};pieza.t=Math.min(Date.now(),+pieza.t||0);nTrailer=+(localStorage.getItem('gnl_trailer_n')||-1)}catch(_){}
 function apuntarPieza(que,corte){pieza={que,t:Date.now(),corte:!!corte};if(TV)try{localStorage.setItem('gnl_pieza',JSON.stringify(pieza))}catch(_){}}
 /* si el vídeo ha fallado, se vuelve a intentar a los 2 minutos */
-const hayTrailer=()=>propios('escena','trailer').length>0&&Date.now()-trailerMal>120000;
+/* solo los que ya están descargados ENTEROS: si se ponía mientras se bajaba, se quedaba parado al empezar */
+const trailersListos=()=>propios('escena','trailer').filter(m=>LOCAL[m.id]);
+const hayTrailer=()=>trailersListos().length>0&&Date.now()-trailerMal>120000;
 const hayConexion=()=>SPEAKER.activo&&!!AC&&AC.state==='running'&&!!NARR.sp_2&&!!NARR.loc_con_regalos;
 function leToca(que){
   const h=hayTrailer(),c=hayConexion(),dos=h&&c;
@@ -1035,15 +1048,15 @@ function leToca(que){
 /* en la prueba del Admin el juego tira solo: allí sale cuando no quedan tiradas */
 const puedeTrailer=()=>TV?enReposo()&&!actual:state==='empty';
 const contarTrailer=(estado,mas)=>{if(TV)avisar('hip-trailer-estado',{estado,...mas})};
-function empezarTrailer(pedido){
-  const a=propios('escena','trailer');if(!a.length)return false;
+function empezarTrailer(){
+  const a=trailersListos();if(!a.length)return false;
   nTrailer=(nTrailer+1)%a.length;const m=a[nTrailer];
-  finBloque();callarLocutor();abrirVideo({id:'trailer_tv',video:LOCAL[m.id]||m.url,sonido:true});
-  TRA={t:0,id:m.id,visto:false,pedido:!!pedido};return true;
+  finBloque();callarLocutor();pararShow();PIS.pause();abrirVideo({id:'trailer_tv',video:LOCAL[m.id],sonido:true});
+  TRA={t:0,id:m.id,visto:false,tv:0,parado:0};return true;
 }
 function cerrarTrailer(){
-  if(!TRA)return;const T=TRA,entero=finVideo(T.t);TRA=null;cerrarVideo();traT=0;traEspera=TRAILER.primero;spkT=0;spkEspera=TRAILER.hueco;
-  if(!T.visto&&entero){   /* no se ha llegado a ver: no cuenta */
+  if(!TRA)return;const T=TRA,mal=T.parado>6,entero=mal||finVideo(T.t);TRA=null;cerrarVideo();traT=0;traEspera=TRAILER.primero;spkT=0;spkEspera=TRAILER.hueco;
+  if(mal||!T.visto&&entero){   /* no se ha llegado a ver o se ha quedado parado: no cuenta */
     trailerMal=Date.now();const u=LOCAL[T.id];if(u){URL.revokeObjectURL(u);delete LOCAL[T.id];vid.removeAttribute('src');bajarMedios()}
     contarTrailer('falla');return;
   }
@@ -1053,16 +1066,25 @@ function cerrarTrailer(){
 /* botón del Admin: «Ponerlo ahora en la TV» */
 function pedirTrailer(){
   if(TRA)return contarTrailer('sale',{mudo:vid.muted});
-  if(!propios('escena','trailer').length)return contarTrailer('sin');
+  const a=propios('escena','trailer');
+  if(!a.length)return contarTrailer('sin');
   if(!puedeTrailer())return contarTrailer('ocupada');
-  empezarTrailer(true);
+  if(trailersListos().length){empezarTrailer();return}
+  if(esperaTrailer)return;
+  /* aún no está descargado: se baja ya, diciendo cuánto lleva, y sale al terminar */
+  const m=a[0],decir=()=>contarTrailer('bajando',{pc:(BAJADA[m.id]||{}).pc||0});
+  esperaTrailer=setInterval(decir,1000);
+  bajarUno(m).then(ok=>{clearInterval(esperaTrailer);esperaTrailer=0;decir();
+    if(!ok)contarTrailer('falla');else if(!puedeTrailer())contarTrailer('ocupada');else if(!TRA)empezarTrailer()});
+  decir();
 }
+let esperaTrailer=0;
 /* true = hay un tráiler en pantalla */
 function updateTrailer(dt){
   if(TRA){
-    TRA.t+=dt;
+    TRA.t+=dt;const tv=vid.currentTime;if(tv!==TRA.tv||vid.ended){TRA.tv=tv;TRA.parado=0}else TRA.parado+=dt;
     if(!TRA.visto&&vid.currentTime>.3){TRA.visto=true;if(TV)try{localStorage.setItem('gnl_trailer',Date.now())}catch(_){}contarTrailer('sale',{mudo:vid.muted})}
-    if(!puedeTrailer()||finVideo(TRA.t))cerrarTrailer();return !!TRA}
+    if(!puedeTrailer()||TRA.parado>6||finVideo(TRA.t))cerrarTrailer();return !!TRA}
   if(!puedeTrailer()){traT=0;traEspera=TRAILER.primero;return false}
   if(CON){traT=0;traEspera=TRAILER.primero;return false}
   if(!started||silencio||document.hidden||hablando())return false;
@@ -1941,7 +1963,10 @@ if(TV){
   avisar('hip-listo');
 }
 let last=performance.now();
-function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;update(dt);updateSpeaker(dt);updateShow(dt);updateAtras(dt);updateAmbiente(dt);draw();requestAnimationFrame(loop)}
+function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;
+  /* con el tráiler en pantalla no se mueve ni se dibuja la carrera: todo el ordenador para el vídeo */
+  if(TRA){updateSpeaker(dt);updateAmbiente(dt);requestAnimationFrame(loop);return}
+  update(dt);updateSpeaker(dt);updateShow(dt);updateAtras(dt);updateAmbiente(dt);draw();requestAnimationFrame(loop)}
 (document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(()=>requestAnimationFrame(loop));
 try{cv.focus({preventScroll:true})}catch(_){}
 })();
