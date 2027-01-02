@@ -19,6 +19,7 @@ import { HORA_INICIO, activarSirena, probarSirena, sirenaActivada } from "../uti
 import { abrirPantallaGrande, enviarEventoDisplay, leerVistaReposo, VISTA_REPOSO_KEY } from "../utils/pantallaGrande";
 import { LOCA_CARRERA_ACTIVA } from "../utils/juegosActivos";
 import { usePonerTrailer } from "../utils/trailerTV";
+import PedidosSinGuardar, { descartarPedidosPerdidos } from "./PedidosSinGuardar";
 import {
   cargarUbicacionesPorArticulo,
   ordenarLineasPedido,
@@ -430,16 +431,17 @@ export default function PedidosExportar() {
     const TAMANO_PAGINA = 1000;
 
     try {
-      const idsExportados = new Set();
+      const exportadosPorId = {};
       let desdeExp = 0;
       // eslint-disable-next-line no-constant-condition
       while (true) {
         const { data, error: expError } = await supabase
           .from("pedidos_exportados")
-          .select("pedido_id")
+          .select("pedido_id, exportado_at, ultimo_movimiento_at")
+          .order("pedido_id", { ascending: true })
           .range(desdeExp, desdeExp + TAMANO_PAGINA - 1);
         if (expError) throw expError;
-        (data || []).forEach((f) => idsExportados.add(f.pedido_id));
+        (data || []).forEach((f) => (exportadosPorId[f.pedido_id] = f));
         if (!data || data.length < TAMANO_PAGINA) break;
         desdeExp += TAMANO_PAGINA;
       }
@@ -449,6 +451,8 @@ export default function PedidosExportar() {
       // URL la hace demasiado larga y Supabase la rechaza con "Bad
       // Request". Así no hay límite de tamaño.
       const todasLasLineas = [];
+      const modificados = {};
+      const haceUnosDias = Date.now() - 3 * 86400000;
       let desdeMov = 0;
       // eslint-disable-next-line no-constant-condition
       while (true) {
@@ -458,12 +462,21 @@ export default function PedidosExportar() {
             "id, pedido_id, created_at, codigo_articulo, articulo_id, nombre_articulo, departamento, cajas, unidades, customer_name, cliente_token"
           )
           .order("created_at", { ascending: true })
+          .order("id", { ascending: true }) // sin esto, entre página y página se podían perder líneas
           .range(desdeMov, desdeMov + TAMANO_PAGINA - 1);
 
         if (movError) throw movError;
 
         (data || []).forEach((fila) => {
-          if (!idsExportados.has(fila.pedido_id)) todasLasLineas.push(fila);
+          const exp = exportadosPorId[fila.pedido_id];
+          // Si el cliente lo ha modificado DESPUÉS de exportarlo, tiene que
+          // volver a salir (como «Modificado tras exportar»). Solo los últimos días.
+          const modificado =
+            exp?.ultimo_movimiento_at &&
+            new Date(fila.created_at) > new Date(exp.ultimo_movimiento_at) &&
+            new Date(fila.created_at).getTime() > haceUnosDias;
+          if (modificado) modificados[fila.pedido_id] = exp;
+          if (!exp || modificado) todasLasLineas.push(fila);
         });
 
         if (!data || data.length < TAMANO_PAGINA) break;
@@ -471,7 +484,7 @@ export default function PedidosExportar() {
       }
 
       setMovimientos(todasLasLineas);
-      setExportados({});
+      setExportados(modificados);
       setFiltro("pendientes");
       setSeleccionados(new Set());
     } catch (err) {
@@ -718,6 +731,7 @@ export default function PedidosExportar() {
         .in("pedido_id", ids);
       if (errorExportados) throw errorExportados;
 
+      descartarPedidosPerdidos(ids); // borrados a propósito: que no avise de que faltan
       setSeleccionados(new Set());
       setMensajeExport(`${ids.length} pedido(s) borrado(s).`);
 
@@ -756,6 +770,8 @@ export default function PedidosExportar() {
           50% { opacity: 0.35; transform: scale(0.99); }
         }
       `}</style>
+
+      <PedidosSinGuardar alRecuperar={cargarTodosPendientes} />
 
       {pendientesCount > 0 && (
         <div style={avisoPedidoPendienteParpadeante}>
