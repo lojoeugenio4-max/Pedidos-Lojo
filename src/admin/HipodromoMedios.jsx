@@ -20,6 +20,7 @@ import {
   quedanOriginales,
   subirMedio,
 } from "../utils/hipodromoMedios";
+import { enviarHipodromo, escucharHipodromo } from "../utils/hipodromoCanal";
 
 // 🎬 Vídeos y audios del hipódromo: cambiar los que hay, añadir versiones que
 // se alternan, las piezas de la conexión y frases del locutor. Con clave
@@ -259,6 +260,7 @@ function Hueco({ hueco: huecoEntero, clave, datos, hacer, ocupado }) {
       {abierto && (
         <>
           {hueco.nota && <p style={ayuda}>{hueco.nota}</p>}
+          {hueco.clave === "trailer" && <ProbarTrailer />}
           {hueco.originales.map((o) => {
             const on = !datos.apagados.includes(o.ref);
             return (
@@ -352,6 +354,59 @@ function Version({ texto, etiqueta, detalle, src, esVideo, on, ocupado, bloquead
       {ver && (esVideo ? <video src={src} controls autoPlay playsInline style={{ width: "100%", maxWidth: 560, borderRadius: 10, background: "#000" }} /> : <Audio fuentes={Array.isArray(src) ? src : [src]} />)}
     </div>
   );
+}
+
+// Pone el tráiler en la TV en el momento y dice qué ha pasado de verdad.
+const ESTADOS_TRAILER = {
+  sin: ["⚠️ La TV está abierta, pero no tiene ningún tráiler encendido. Súbelo aquí abajo o enciéndelo.", false],
+  ocupada: ["Hay un cliente jugando en el Hipódromo. Prueba cuando termine.", false],
+  falla: ["⚠️ La TV no ha podido reproducir el vídeo. Bórralo y vuelve a subirlo en MP4.", false],
+  nada: ["⚠️ La TV no contesta. Comprueba que la pantalla grande esté abierta en este ordenador y en el Hipódromo, y recárgala con F5.", false],
+};
+function ProbarTrailer() {
+  const [resultado, setResultado] = useState(null);
+  const [esperando, setEsperando] = useState(false);
+  const [ultima, setUltima] = useState(leerUltimoTrailer);
+  const tope = useRef(null);
+  useEffect(() => {
+    const dejar = escucharHipodromo((m) => {
+      if (m.tipo !== "trailer-estado") return;
+      window.clearTimeout(tope.current);
+      setEsperando(false);
+      setUltima(leerUltimoTrailer());
+      setResultado(m.estado === "sale" ? [m.mudo ? "✅ El tráiler se está viendo en la TV, pero sin sonido: haz clic una vez en la pantalla grande." : "✅ El tráiler está saliendo ahora en la TV.", true] : ESTADOS_TRAILER[m.estado]);
+    });
+    return () => {
+      dejar();
+      window.clearTimeout(tope.current);
+    };
+  }, []);
+  function probar() {
+    setResultado(null);
+    setEsperando(true);
+    enviarHipodromo("trailer-ya");
+    tope.current = window.setTimeout(() => {
+      setEsperando(false);
+      setResultado(ESTADOS_TRAILER.nada);
+    }, 20000);
+  }
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
+      <button type="button" style={boton} onClick={probar} disabled={esperando}>
+        {esperando ? "Poniéndolo en la TV..." : "📺 Ponerlo ahora en la TV"}
+      </button>
+      <span style={{ fontSize: 14, color: "#374151" }}>Última vez que salió en la TV de este ordenador: <strong>{ultima}</strong></span>
+      {resultado && <div style={{ ...(resultado[1] ? avisoOk : avisoError), flexBasis: "100%" }}>{resultado[0]}</div>}
+    </div>
+  );
+}
+function leerUltimoTrailer() {
+  try {
+    const t = Number(localStorage.getItem("gnl_trailer"));
+    return t > 1 ? new Date(t).toLocaleString("es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "todavía no consta";
+  } catch {
+    return "no se sabe";
+  }
 }
 
 // Los audios originales con el nombre en medio son dos trozos: suenan seguidos.

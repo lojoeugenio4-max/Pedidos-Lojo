@@ -105,6 +105,7 @@ export default function HipodromoTV({ cliente = null, tirada = null }) {
         mandarTirada();
       }
       if (m.tipo === "hip-boton") enviarHipodromo("boton-tv");
+      if (m.tipo === "hip-trailer-estado") enviarHipodromo("trailer-estado", { estado: m.estado, mudo: m.mudo });
       if (m.tipo === "hip-salto") enviarHipodromo("salto", { id: m.id, resultado: m.resultado });
       if (m.tipo === "hip-fin") {
         enviarHipodromo("fin", { id: m.id });
@@ -114,6 +115,8 @@ export default function HipodromoTV({ cliente = null, tirada = null }) {
     window.addEventListener("message", alMensaje);
     const dejar = escucharHipodromo((m) => {
       if (m.tipo === "boton") mandar("hip-boton");
+      // Botón «Ponerlo ahora en la TV» del Admin: primero se lee lo último subido.
+      if (m.tipo === "trailer-ya") refrescarMedios().then(() => mandar("hip-trailer"));
       if (m.tipo === "resuelta") mandar("hip-resuelta", { tirada: conFotos(m.tirada) });
     });
     return () => {
@@ -121,7 +124,7 @@ export default function HipodromoTV({ cliente = null, tirada = null }) {
       window.removeEventListener("message", alMensaje);
       dejar();
     };
-  }, [mandar, mandarCliente, mandarTirada, refrescar]);
+  }, [mandar, mandarCliente, mandarTirada, refrescar, refrescarMedios]);
 
   useEffect(() => {
     mandarCliente();
